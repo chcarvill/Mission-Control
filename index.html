@@ -9222,11 +9222,15 @@ const EngineRoom = (function () {
 ============================================================ -->
 
 <style id="mc-groups-css">
+:root { --mc-rail: 176px; }
+
+/* Group buttons: stay visible under the header while you scroll */
 .mc-group-bar {
   display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
   padding: 0.75rem 2.5rem;
   border-bottom: 0.5px solid var(--border);
   background: var(--bg);
+  position: sticky; z-index: 90;
 }
 .mc-group-btn {
   font-family: var(--sans); font-size: 13px; font-weight: 500;
@@ -9236,114 +9240,218 @@ const EngineRoom = (function () {
   cursor: pointer; transition: all 0.15s;
 }
 .mc-group-btn:hover { color: var(--text); border-color: var(--text-hint); }
-.mc-group-btn.on {
-  color: var(--active); border-color: var(--active); background: var(--active-bg);
+.mc-group-btn.on { color: var(--active); border-color: var(--active); background: var(--active-bg); }
+.mc-group-btn:focus-visible,
+.mc-item:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+
+/* The original tab bar stays in the page (so everything still works) but is hidden */
+.master-tab-bar.mc-grouped { display: none; }
+
+/* Menu items (used in both side menus) */
+.mc-item {
+  font-family: var(--sans); font-size: 13px; text-align: left;
+  padding: 8px 10px; border-radius: var(--radius-sm);
+  border: none; border-left: 2px solid transparent;
+  background: transparent; color: var(--text-secondary);
+  cursor: pointer; transition: all 0.15s;
 }
-.mc-group-btn:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
-.mc-group-hint {
-  font-size: 12px; color: var(--text-hint);
-  margin-left: 6px; flex: 1; min-width: 180px;
+.mc-item:hover { color: var(--text); background: var(--surface2); }
+.mc-item.on { color: var(--active); border-left-color: var(--active); background: var(--active-bg); }
+.mc-side-note {
+  font-size: 11px; color: var(--text-hint);
+  padding: 10px 10px 2px;
 }
 
-/* Tabs outside the chosen group are hidden, not removed */
-.master-tab-bar.mc-grouped .master-tab.mc-hide { display: none; }
-
-/* The original Do tab had its own left divider; the group row replaces it */
-.master-tab-bar.mc-grouped #mtab-do {
-  border-left: 0; margin-left: 0; padding-left: 20px;
+/* Wide screens: fixed menus in the left and right margins */
+@media (min-width: 1001px) {
+  body.mc-rails {
+    padding-left: calc(var(--mc-rail) + 28px);
+    padding-right: calc(var(--mc-rail) + 28px);
+  }
+  body.mc-rails .header,
+  body.mc-rails .mc-group-bar {
+    margin-left: calc(-1 * (var(--mc-rail) + 28px));
+    margin-right: calc(-1 * (var(--mc-rail) + 28px));
+  }
+  .mc-side {
+    position: fixed; top: var(--mc-top, 170px);
+    width: var(--mc-rail); z-index: 50;
+    display: flex; flex-direction: column; gap: 2px;
+    max-height: calc(100vh - var(--mc-top, 170px) - 14px); overflow-y: auto;
+  }
+  .mc-side-left { left: 14px; }
+  .mc-side-right {
+    right: 14px; padding: 8px;
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
 }
 
-/* Thin line between this group's own tabs and the shared ones */
-.mc-tab-divider {
-  width: 1px; align-self: stretch;
-  margin: 8px 10px; background: var(--border2);
-}
-
-@media (max-width: 600px) {
+/* Narrow screens: both menus become rows under the group buttons */
+@media (max-width: 1000px) {
+  .mc-nav {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 0.75rem 1rem;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .mc-side { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .mc-side-right { order: 1; }
+  .mc-side-left { order: 2; }
+  .mc-item {
+    border: 0.5px solid var(--border2); border-radius: 20px; padding: 6px 12px;
+  }
+  .mc-item.on { border-color: var(--active); }
+  .mc-side-note { flex-basis: 100%; padding: 4px 0 0; }
   .mc-group-bar { padding: 0.75rem 1rem; }
-  .mc-group-hint { flex-basis: 100%; margin-left: 0; }
 }
 </style>
 
 <script id="mc-groups-js">
 (function () {
+  // The menu on the right changes with the group. Order here = order on screen.
+  // 'm' finds the original tab by its label (lowercase, letters only).
+  // 'label' is what shows in the new menu, so Homepage appears as Calendar.
   var GROUPS = [
-    { id: 'create',   label: 'Create offering', hint: 'Decide what you are offering and why.' },
-    { id: 'build',    label: 'Build systems',   hint: 'Design the processes behind the offering.' },
-    { id: 'do',       label: 'Do tasks',        hint: 'Work through what needs doing.' },
-    { id: 'auditing', label: 'Auditing',        hint: 'Review how things are going.' }
+    { id: 'create', label: 'Create offering', items: [
+      { label: 'Mission/Vision', m: /mission|vision/ },
+      { label: 'Biz Structures', m: /biz|structure/ }
+    ]},
+    { id: 'build', label: 'Build systems', items: [
+      { label: 'Engine Room', m: /engine/ }
+    ]},
+    { id: 'do', label: 'Do tasks', items: [
+      { label: 'Start', m: /^start/ },
+      { label: 'Do', m: /^do$/ },
+      { label: "Week's Projects", m: /week|project/ },
+      { label: 'Calendar', m: /^homepage$|^calendar$/ },
+      { label: 'Learning & Development', m: /learning|development/ }
+    ]},
+    { id: 'auditing', label: 'Auditing', items: [
+      { label: 'Productiveness', m: /productiv|audit/ }
+    ]}
   ];
 
-  // Each tab is matched by its label (lowercase, letters only).
-  // 'all' means the tab shows in every group.
-  // If you rename a tab, edit the matching line here.
-  var RULES = [
-    [/^homepage$/,            'do'],
-    [/mission|vision/,        'create'],
-    [/^start/,                'do'],
-    [/engine/,                'build'],
-    [/biz|structure/,         'create'],
-    [/portfolio/,             'all'],
-    [/workflow/,              'all'],   // external and internal
-    [/week|project/,          'do'],
-    [/learning|development/,  'do'],
-    [/^notes$/,               'all'],
-    [/productiv|audit/,       'auditing'],
-    [/omni/,                  'all'],
-    [/^do$/,                  'do'],
-    [/compendium/,            'all']
+  // The menu on the left stays the same in every group.
+  var SHARED = [
+    { label: 'Portfolio',           m: /portfolio/ },
+    { label: 'Workflow (external)', m: /workflowext/ },
+    { label: 'Workflow (internal)', m: /workflowint/ },
+    { label: 'Omnis',               m: /omni/ },
+    { label: 'Notes',               m: /^notes$/ },
+    { label: 'Compendium',          m: /compendium/ }
   ];
 
   var STORE_KEY = 'mc-active-group';
-  var bar, tabs, groupBar, hintEl, divider, btns = [];
+  var tabBar, tabs, groupBar, nav, left, right, used = [];
+  var groupBtns = {}, groupItems = {}, sharedItems = [], cur = null;
 
   function norm(s) { return (s || '').toLowerCase().replace(/[^a-z]/g, ''); }
 
-  function homeOf(tab) {
-    var n = norm(tab.textContent);
-    for (var i = 0; i < RULES.length; i++) {
-      if (RULES[i][0].test(n)) return RULES[i][1];
+  function claim(rx) {
+    for (var i = 0; i < tabs.length; i++) {
+      var t = tabs[i];
+      if (used.indexOf(t) < 0 && rx.test(norm(t.textContent))) { used.push(t); return t; }
     }
-    console.warn('[tab groups] No group for tab "' + tab.textContent.trim() + '"; showing it everywhere.');
-    return 'all';
+    return null;
   }
 
-  function activeTab() { return bar.querySelector('.master-tab.master-active'); }
-
-  function apply(g) {
-    try { localStorage.setItem(STORE_KEY, g); } catch (e) {}
-    btns.forEach(function (b) {
-      var on = b.getAttribute('data-group') === g;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  function makeItem(label, tab) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mc-item';
+    b.textContent = label;
+    b._tab = tab;
+    b.addEventListener('click', function () {
+      tab.click();
+      setTimeout(sync, 0);
     });
-    var meta = GROUPS.filter(function (x) { return x.id === g; })[0];
-    hintEl.textContent = meta ? meta.hint : '';
-    bar.setAttribute('data-group', g);
-    tabs.forEach(function (t) {
-      var h = t._home;
-      t.classList.toggle('mc-hide', !(h === 'all' || h === g));
-      t.style.order = (h === g) ? 0 : 2;   // this group's tabs first, shared tabs after
-    });
-    divider.style.order = 1;
+    return b;
   }
 
-  function choose(g) {
-    apply(g);
+  function activeTab() { return tabBar.querySelector('.master-tab.master-active'); }
+
+  function groupOf(tab) {
+    for (var id in groupItems) {
+      for (var i = 0; i < groupItems[id].length; i++) {
+        if (groupItems[id][i]._tab === tab) return id;
+      }
+    }
+    return null;
+  }
+
+  function isShared(tab) {
+    return sharedItems.some(function (b) { return b._tab === tab; });
+  }
+
+  function renderGroup(id) {
+    cur = id;
+    try { localStorage.setItem(STORE_KEY, id); } catch (e) {}
+    GROUPS.forEach(function (g) {
+      var on = g.id === id;
+      groupBtns[g.id].classList.toggle('on', on);
+      groupBtns[g.id].setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    while (right.firstChild) right.removeChild(right.firstChild);
+    groupItems[id].forEach(function (b) { right.appendChild(b); });
+    sync();
+  }
+
+  // Keep the highlighted menu items in step with the app's own active tab,
+  // and follow it if something in the app jumps to a tab in another group.
+  function sync() {
     var act = activeTab();
-    if (!act || (act._home !== 'all' && act._home !== g)) {
-      var first = tabs.filter(function (t) { return t._home === g; })[0];
-      if (first) first.click();
+    var all = sharedItems.concat(groupItems[cur] || []);
+    all.forEach(function (b) {
+      var on = b._tab === act;
+      b.classList.toggle('on', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    if (act) {
+      var g = groupOf(act);
+      if (g && g !== cur) renderGroup(g);
     }
+  }
+
+  function choose(id) {
+    renderGroup(id);
+    var act = activeTab();
+    if (!act || (!isShared(act) && groupOf(act) !== id)) {
+      var first = groupItems[id][0];
+      if (first) first._tab.click();
+      setTimeout(sync, 0);
+    }
+  }
+
+  function place() {
+    var h = document.querySelector('.header');
+    var hh = h ? h.offsetHeight : 0;
+    groupBar.style.top = hh + 'px';
+    document.documentElement.style.setProperty('--mc-top', (hh + groupBar.offsetHeight + 14) + 'px');
   }
 
   function init() {
-    bar = document.querySelector('.master-tab-bar');
+    tabBar = document.querySelector('.master-tab-bar');
     tabs = Array.prototype.slice.call(document.querySelectorAll('.master-tab'));
-    if (!bar || !tabs.length || bar.classList.contains('mc-grouped')) return false;
+    if (!tabBar || !tabs.length || document.querySelector('.mc-group-bar')) return false;
 
-    tabs.forEach(function (t) { t._home = homeOf(t); });
+    // Match tabs to menu items
+    SHARED.forEach(function (s) {
+      var t = claim(s.m);
+      if (t) sharedItems.push(makeItem(s.label, t));
+      else console.warn('[tab groups] No tab found for "' + s.label + '"');
+    });
+    GROUPS.forEach(function (g) {
+      groupItems[g.id] = [];
+      g.items.forEach(function (it) {
+        var t = claim(it.m);
+        if (t) groupItems[g.id].push(makeItem(it.label, t));
+        else console.warn('[tab groups] No tab found for "' + it.label + '"');
+      });
+    });
 
+    // Group buttons
     groupBar = document.createElement('div');
     groupBar.className = 'mc-group-bar';
     groupBar.setAttribute('role', 'group');
@@ -9352,42 +9460,62 @@ const EngineRoom = (function () {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'mc-group-btn';
-      b.setAttribute('data-group', g.id);
       b.textContent = g.label;
       b.addEventListener('click', function () { choose(g.id); });
       groupBar.appendChild(b);
-      btns.push(b);
+      groupBtns[g.id] = b;
     });
-    hintEl = document.createElement('span');
-    hintEl.className = 'mc-group-hint';
-    groupBar.appendChild(hintEl);
 
-    divider = document.createElement('span');
-    divider.className = 'mc-tab-divider';
-    divider.setAttribute('aria-hidden', 'true');
-    bar.appendChild(divider);
+    // Left menu (same everywhere) and right menu (changes with the group)
+    nav = document.createElement('div');
+    nav.className = 'mc-nav';
+    left = document.createElement('nav');
+    left.className = 'mc-side mc-side-left';
+    left.setAttribute('aria-label', 'Always available');
+    right = document.createElement('nav');
+    right.className = 'mc-side mc-side-right';
+    right.setAttribute('aria-label', 'This group');
+    sharedItems.forEach(function (b) { left.appendChild(b); });
 
-    bar.parentNode.insertBefore(groupBar, bar);
-    bar.classList.add('mc-grouped');
+    // Safety net: any tab not matched above goes at the bottom of the left menu
+    var leftovers = tabs.filter(function (t) { return used.indexOf(t) < 0; });
+    if (leftovers.length) {
+      var note = document.createElement('div');
+      note.className = 'mc-side-note';
+      note.textContent = 'Other';
+      left.appendChild(note);
+      leftovers.forEach(function (t) {
+        var b = makeItem(t.textContent.trim(), t);
+        sharedItems.push(b);
+        left.appendChild(b);
+      });
+    }
 
-    // Choose a starting group: last used, else the active tab's group, else Do
-    var saved = null;
-    try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
-    var valid = GROUPS.some(function (g) { return g.id === saved; });
+    nav.appendChild(left);
+    nav.appendChild(right);
+    tabBar.parentNode.insertBefore(groupBar, tabBar);
+    tabBar.parentNode.insertBefore(nav, tabBar);
+    tabBar.classList.add('mc-grouped');
+    document.body.classList.add('mc-rails');
+
+    // Starting group: the group of the app's current tab, else the last one used, else Do
     var act = activeTab();
-    var start = valid ? saved
-              : (act && act._home !== 'all') ? act._home
-              : 'do';
-    apply(start);
+    var start = act ? groupOf(act) : null;
+    if (!start) {
+      var saved = null;
+      try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
+      start = GROUPS.some(function (g) { return g.id === saved; }) ? saved : 'do';
+    }
+    renderGroup(start);
 
-    // If something else in the app jumps to a tab hidden in this group
-    // (for example a link from one tab to another), follow it so the
-    // connection still works.
-    new MutationObserver(function () {
-      var a = activeTab();
-      if (a && a.classList.contains('mc-hide')) apply(a._home);
-    }).observe(bar, { attributes: true, attributeFilter: ['class'], subtree: true });
+    new MutationObserver(sync).observe(tabBar, {
+      attributes: true, attributeFilter: ['class'], subtree: true
+    });
 
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('load', place);
+    setTimeout(place, 300);
     return true;
   }
 
@@ -9396,6 +9524,5 @@ const EngineRoom = (function () {
   else start();
 })();
 </script>
-
 </body>
 </html>
