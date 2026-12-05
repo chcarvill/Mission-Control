@@ -9654,5 +9654,144 @@ const EngineRoom = (function () {
   })();
 })();
 </script>
+  <style id="mc-backup-css">
+.mc-backup-btn {
+  background: none; border: none; cursor: pointer;
+  font-family: var(--sans); font-size: 12px; color: var(--text-hint);
+  padding: 6px 4px;
+}
+.mc-backup-btn:hover { color: var(--active); }
+.mc-backup-btn:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+/* If the "Where do I start?" button is not present, keep these on the right */
+.mc-group-bar .mc-backup-first { margin-left: auto; }
+</style>
+
+<script id="mc-backup-js">
+(function () {
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function stamp() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function listIndexedDb(cb) {
+    if (!window.indexedDB || !indexedDB.databases) { cb([]); return; }
+    indexedDB.databases().then(function (dbs) {
+      cb(dbs.map(function (d) { return d.name; }).filter(Boolean));
+    }).catch(function () { cb([]); });
+  }
+
+  function backup() {
+    var data = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        data[k] = localStorage.getItem(k);
+      }
+    } catch (e) {
+      alert('The browser would not let the app read its saved data, so no backup was made.');
+      return;
+    }
+    var count = Object.keys(data).length;
+    if (!count) {
+      alert('No saved data was found in this browser, so there is nothing to back up.');
+      return;
+    }
+    var file = {
+      app: 'mission-control',
+      saved: new Date().toISOString(),
+      origin: location.origin,
+      data: data
+    };
+    var blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'mission-control-backup-' + stamp() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+
+    listIndexedDb(function (names) {
+      var msg = 'Backed up ' + count + ' saved items.';
+      if (names.length) {
+        msg += '\n\nNote: this app also stores data in IndexedDB (' + names.join(', ') +
+               '), which this backup does not include.';
+      }
+      alert(msg);
+    });
+  }
+
+  function restore(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed;
+      try { parsed = JSON.parse(reader.result); } catch (e) { parsed = null; }
+      if (!parsed || parsed.app !== 'mission-control' || !parsed.data || typeof parsed.data !== 'object') {
+        alert('That file is not a Mission Control backup, so nothing was changed.');
+        return;
+      }
+      var keys = Object.keys(parsed.data);
+      var when = parsed.saved ? new Date(parsed.saved).toLocaleString() : 'an unknown date';
+      var ok = confirm(
+        'Restore ' + keys.length + ' saved items from the backup made on ' + when + '?\n\n' +
+        'This overwrites matching data in this browser. If you have newer work you have not ' +
+        'backed up, press Cancel and use "Back up data" first.'
+      );
+      if (!ok) return;
+      try {
+        keys.forEach(function (k) { localStorage.setItem(k, parsed.data[k]); });
+      } catch (e) {
+        alert('The restore stopped part-way because the browser refused to save some data.');
+        return;
+      }
+      location.reload();
+    };
+    reader.readAsText(file);
+  }
+
+  function init() {
+    var bar = document.querySelector('.mc-group-bar');
+    if (!bar) return false;
+    if (bar.querySelector('.mc-backup-btn')) return true;
+
+    var b1 = document.createElement('button');
+    b1.type = 'button';
+    b1.className = 'mc-backup-btn';
+    b1.textContent = 'Back up data';
+    b1.addEventListener('click', backup);
+
+    var b2 = document.createElement('button');
+    b2.type = 'button';
+    b2.className = 'mc-backup-btn';
+    b2.textContent = 'Restore data';
+
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/json,.json';
+    input.style.display = 'none';
+    input.addEventListener('change', function () {
+      if (input.files && input.files[0]) restore(input.files[0]);
+      input.value = '';
+    });
+    b2.addEventListener('click', function () { input.click(); });
+
+    // Only push to the right edge if the "Where do I start?" button is not already doing so
+    if (!bar.querySelector('.mc-start-reopen')) b1.classList.add('mc-backup-first');
+
+    bar.appendChild(b1);
+    bar.appendChild(b2);
+    bar.appendChild(input);
+    return true;
+  }
+
+  var tries = 0;
+  (function wait() {
+    if (init() || ++tries > 30) return;
+    setTimeout(wait, 250);
+  })();
+})();
+</script>
 </body>
 </html>
