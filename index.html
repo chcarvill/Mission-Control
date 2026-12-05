@@ -9222,15 +9222,15 @@ const EngineRoom = (function () {
 ============================================================ -->
 
 <style id="mc-groups-css">
-:root { --mc-rail: 176px; }
-
-/* Group buttons: stay visible under the header while you scroll */
+/* Group buttons + menu strip, kept together under the header */
+.mc-navwrap {
+  position: sticky; z-index: 90;
+  background: var(--bg);
+}
 .mc-group-bar {
   display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
   padding: 0.75rem 2.5rem;
   border-bottom: 0.5px solid var(--border);
-  background: var(--bg);
-  position: sticky; z-index: 90;
 }
 .mc-group-btn {
   font-family: var(--sans); font-size: 13px; font-weight: 500;
@@ -9247,72 +9247,45 @@ const EngineRoom = (function () {
 /* The original tab bar stays in the page (so everything still works) but is hidden */
 .master-tab-bar.mc-grouped { display: none; }
 
-/* Menu items (used in both side menus) */
+/* Menu strip: shared menu | divider | menu for the chosen group */
+.mc-nav {
+  display: flex; flex-wrap: wrap; align-items: center;
+  padding: 0.5rem 2.5rem;
+  border-bottom: 0.5px solid var(--border);
+}
+.mc-side { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.mc-divider {
+  width: 1px; align-self: stretch;
+  margin: 4px 18px; background: var(--border2);
+}
 .mc-item {
-  font-family: var(--sans); font-size: 13px; text-align: left;
-  padding: 8px 10px; border-radius: var(--radius-sm);
-  border: none; border-left: 2px solid transparent;
+  font-family: var(--sans); font-size: 13px;
+  padding: 7px 12px; border-radius: var(--radius-sm);
+  border: none; border-bottom: 2px solid transparent;
   background: transparent; color: var(--text-secondary);
   cursor: pointer; transition: all 0.15s;
 }
 .mc-item:hover { color: var(--text); background: var(--surface2); }
-.mc-item.on { color: var(--active); border-left-color: var(--active); background: var(--active-bg); }
-.mc-side-note {
-  font-size: 11px; color: var(--text-hint);
-  padding: 10px 10px 2px;
-}
+.mc-item.on { color: var(--active); border-bottom-color: var(--active); background: var(--active-bg); }
+.mc-side-note { font-size: 11px; color: var(--text-hint); padding: 0 4px 0 10px; }
 
-/* Wide screens: fixed menus in the left and right margins */
-@media (min-width: 1001px) {
-  body.mc-rails {
-    padding-left: calc(var(--mc-rail) + 28px);
-    padding-right: calc(var(--mc-rail) + 28px);
-  }
-  body.mc-rails .header,
-  body.mc-rails .mc-group-bar {
-    margin-left: calc(-1 * (var(--mc-rail) + 28px));
-    margin-right: calc(-1 * (var(--mc-rail) + 28px));
-  }
-  .mc-side {
-    position: fixed; top: var(--mc-top, 170px);
-    width: var(--mc-rail); z-index: 50;
-    display: flex; flex-direction: column; gap: 2px;
-    max-height: calc(100vh - var(--mc-top, 170px) - 14px); overflow-y: auto;
-  }
-  .mc-side-left { left: 14px; }
-  .mc-side-right {
-    right: 14px; padding: 8px;
-    background: var(--surface);
-    border: 0.5px solid var(--border2);
-    border-radius: var(--radius);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  }
-}
-
-/* Narrow screens: both menus become rows under the group buttons */
-@media (max-width: 1000px) {
-  .mc-nav {
-    display: flex; flex-direction: column; gap: 8px;
-    padding: 0.75rem 1rem;
-    border-bottom: 0.5px solid var(--border);
-  }
-  .mc-side { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; }
-  .mc-side-right { order: 1; }
-  .mc-side-left { order: 2; }
-  .mc-item {
-    border: 0.5px solid var(--border2); border-radius: 20px; padding: 6px 12px;
-  }
-  .mc-item.on { border-color: var(--active); }
-  .mc-side-note { flex-basis: 100%; padding: 4px 0 0; }
+/* Narrow screens: the divider becomes a line between two rows */
+@media (max-width: 800px) {
   .mc-group-bar { padding: 0.75rem 1rem; }
+  .mc-nav { padding: 0.5rem 1rem; }
+  .mc-divider { flex-basis: 100%; width: 100%; height: 1px; align-self: auto; margin: 8px 0; }
 }
 </style>
 
 <script id="mc-groups-js">
 (function () {
-  // The menu on the right changes with the group. Order here = order on screen.
+  // Set to false if you want the menus to scroll away with the page.
+  var STICKY_MENUS = true;
+
+  // The menu on the right of the divider changes with the group.
+  // Order here = order on screen.
   // 'm' finds the original tab by its label (lowercase, letters only).
-  // 'label' is what shows in the new menu, so Homepage appears as Calendar.
+  // 'label' is what shows in the menu, so Homepage appears as Calendar.
   var GROUPS = [
     { id: 'create', label: 'Create offering', items: [
       { label: 'Mission/Vision', m: /mission|vision/ },
@@ -9333,7 +9306,7 @@ const EngineRoom = (function () {
     ]}
   ];
 
-  // The menu on the left stays the same in every group.
+  // The menu on the left of the divider stays the same in every group.
   var SHARED = [
     { label: 'Portfolio',           m: /portfolio/ },
     { label: 'Workflow (external)', m: /workflowext/ },
@@ -9344,7 +9317,7 @@ const EngineRoom = (function () {
   ];
 
   var STORE_KEY = 'mc-active-group';
-  var tabBar, tabs, groupBar, nav, left, right, used = [];
+  var tabBar, tabs, navwrap, groupBar, nav, left, right, used = [];
   var groupBtns = {}, groupItems = {}, sharedItems = [], cur = null;
 
   function norm(s) { return (s || '').toLowerCase().replace(/[^a-z]/g, ''); }
@@ -9425,16 +9398,15 @@ const EngineRoom = (function () {
   }
 
   function place() {
+    if (!STICKY_MENUS) { navwrap.style.position = 'static'; return; }
     var h = document.querySelector('.header');
-    var hh = h ? h.offsetHeight : 0;
-    groupBar.style.top = hh + 'px';
-    document.documentElement.style.setProperty('--mc-top', (hh + groupBar.offsetHeight + 14) + 'px');
+    navwrap.style.top = (h ? h.offsetHeight : 0) + 'px';
   }
 
   function init() {
     tabBar = document.querySelector('.master-tab-bar');
     tabs = Array.prototype.slice.call(document.querySelectorAll('.master-tab'));
-    if (!tabBar || !tabs.length || document.querySelector('.mc-group-bar')) return false;
+    if (!tabBar || !tabs.length || document.querySelector('.mc-navwrap')) return false;
 
     // Match tabs to menu items
     SHARED.forEach(function (s) {
@@ -9466,21 +9438,24 @@ const EngineRoom = (function () {
       groupBtns[g.id] = b;
     });
 
-    // Left menu (same everywhere) and right menu (changes with the group)
+    // Menu strip: shared menu, divider, group menu
     nav = document.createElement('div');
     nav.className = 'mc-nav';
     left = document.createElement('nav');
     left.className = 'mc-side mc-side-left';
     left.setAttribute('aria-label', 'Always available');
+    var divider = document.createElement('span');
+    divider.className = 'mc-divider';
+    divider.setAttribute('aria-hidden', 'true');
     right = document.createElement('nav');
     right.className = 'mc-side mc-side-right';
     right.setAttribute('aria-label', 'This group');
     sharedItems.forEach(function (b) { left.appendChild(b); });
 
-    // Safety net: any tab not matched above goes at the bottom of the left menu
+    // Safety net: any tab not matched above goes at the end of the left menu
     var leftovers = tabs.filter(function (t) { return used.indexOf(t) < 0; });
     if (leftovers.length) {
-      var note = document.createElement('div');
+      var note = document.createElement('span');
       note.className = 'mc-side-note';
       note.textContent = 'Other';
       left.appendChild(note);
@@ -9492,11 +9467,15 @@ const EngineRoom = (function () {
     }
 
     nav.appendChild(left);
+    nav.appendChild(divider);
     nav.appendChild(right);
-    tabBar.parentNode.insertBefore(groupBar, tabBar);
-    tabBar.parentNode.insertBefore(nav, tabBar);
+
+    navwrap = document.createElement('div');
+    navwrap.className = 'mc-navwrap';
+    navwrap.appendChild(groupBar);
+    navwrap.appendChild(nav);
+    tabBar.parentNode.insertBefore(navwrap, tabBar);
     tabBar.classList.add('mc-grouped');
-    document.body.classList.add('mc-rails');
 
     // Starting group: the group of the app's current tab, else the last one used, else Do
     var act = activeTab();
