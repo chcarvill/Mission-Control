@@ -9655,15 +9655,23 @@ const EngineRoom = (function () {
 })();
 </script>
   <style id="mc-backup-css">
+/* Right-hand stack in the group bar: "Where do I start?" on top, backup links beneath */
+.mc-bar-tools {
+  margin-left: auto;
+  display: flex; flex-direction: column; align-items: flex-end;
+}
+.mc-bar-tools-top,
+.mc-bar-tools-bottom {
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+}
+.mc-bar-tools .mc-start-reopen { margin-left: 0; padding: 2px 4px; }
 .mc-backup-btn {
   background: none; border: none; cursor: pointer;
   font-family: var(--sans); font-size: 12px; color: var(--text-hint);
-  padding: 6px 4px;
+  padding: 2px 4px;
 }
 .mc-backup-btn:hover { color: var(--active); }
 .mc-backup-btn:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
-/* If the "Where do I start?" button is not present, keep these on the right */
-.mc-group-bar .mc-backup-first { margin-left: auto; }
 </style>
 
 <script id="mc-backup-js">
@@ -9751,10 +9759,26 @@ const EngineRoom = (function () {
     reader.readAsText(file);
   }
 
+  // Move the "Where do I start?" button into the top row of the stack
+  function adoptStartButton(bar) {
+    var top = bar.querySelector('.mc-bar-tools-top');
+    var start = bar.querySelector('.mc-start-reopen');
+    if (top && start && start.parentNode !== top) top.appendChild(start);
+  }
+
   function init() {
     var bar = document.querySelector('.mc-group-bar');
     if (!bar) return false;
-    if (bar.querySelector('.mc-backup-btn')) return true;
+    if (bar.querySelector('.mc-bar-tools')) return true;
+
+    var tools = document.createElement('div');
+    tools.className = 'mc-bar-tools';
+    var top = document.createElement('div');
+    top.className = 'mc-bar-tools-top';
+    var bottom = document.createElement('div');
+    bottom.className = 'mc-bar-tools-bottom';
+    tools.appendChild(top);
+    tools.appendChild(bottom);
 
     var b1 = document.createElement('button');
     b1.type = 'button';
@@ -9777,12 +9801,15 @@ const EngineRoom = (function () {
     });
     b2.addEventListener('click', function () { input.click(); });
 
-    // Only push to the right edge if the "Where do I start?" button is not already doing so
-    if (!bar.querySelector('.mc-start-reopen')) b1.classList.add('mc-backup-first');
+    bottom.appendChild(b1);
+    bottom.appendChild(b2);
+    bottom.appendChild(input);
+    bar.appendChild(tools);
 
-    bar.appendChild(b1);
-    bar.appendChild(b2);
-    bar.appendChild(input);
+    adoptStartButton(bar);
+    // The start prompt may add its button after this block runs; pick it up when it does
+    new MutationObserver(function () { adoptStartButton(bar); })
+      .observe(bar, { childList: true });
     return true;
   }
 
