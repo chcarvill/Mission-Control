@@ -9211,5 +9211,191 @@ const EngineRoom = (function () {
 <script src="do-app.js"></script>
 <script src="ascent-app.js"></script>
 <script src="omnis-app.js"></script>
+  <!-- ============================================================
+  Mission Control: tab groups
+  Paste this whole block into index.html, just before </body>
+  (after your existing <script> tags).
+
+  It adds a row of four groups above the master tabs and shows only
+  the tabs that belong to the chosen group. It does not rename, move
+  or rewire any tab, so links between tabs keep working.
+============================================================ -->
+
+<style id="mc-groups-css">
+.mc-group-bar {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  padding: 0.75rem 2.5rem;
+  border-bottom: 0.5px solid var(--border);
+  background: var(--bg);
+}
+.mc-group-btn {
+  font-family: var(--sans); font-size: 13px; font-weight: 500;
+  padding: 7px 16px; border-radius: 20px;
+  border: 0.5px solid var(--border2);
+  background: transparent; color: var(--text-secondary);
+  cursor: pointer; transition: all 0.15s;
+}
+.mc-group-btn:hover { color: var(--text); border-color: var(--text-hint); }
+.mc-group-btn.on {
+  color: var(--active); border-color: var(--active); background: var(--active-bg);
+}
+.mc-group-btn:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+.mc-group-hint {
+  font-size: 12px; color: var(--text-hint);
+  margin-left: 6px; flex: 1; min-width: 180px;
+}
+
+/* Tabs outside the chosen group are hidden, not removed */
+.master-tab-bar.mc-grouped .master-tab.mc-hide { display: none; }
+
+/* The original Do tab had its own left divider; the group row replaces it */
+.master-tab-bar.mc-grouped #mtab-do {
+  border-left: 0; margin-left: 0; padding-left: 20px;
+}
+
+/* Thin line between this group's own tabs and the shared ones */
+.mc-tab-divider {
+  width: 1px; align-self: stretch;
+  margin: 8px 10px; background: var(--border2);
+}
+
+@media (max-width: 600px) {
+  .mc-group-bar { padding: 0.75rem 1rem; }
+  .mc-group-hint { flex-basis: 100%; margin-left: 0; }
+}
+</style>
+
+<script id="mc-groups-js">
+(function () {
+  var GROUPS = [
+    { id: 'create',   label: 'Create offering', hint: 'Decide what you are offering and why.' },
+    { id: 'build',    label: 'Build systems',   hint: 'Design the processes behind the offering.' },
+    { id: 'do',       label: 'Do tasks',        hint: 'Work through what needs doing.' },
+    { id: 'auditing', label: 'Auditing',        hint: 'Review how things are going.' }
+  ];
+
+  // Each tab is matched by its label (lowercase, letters only).
+  // 'all' means the tab shows in every group.
+  // If you rename a tab, edit the matching line here.
+  var RULES = [
+    [/^homepage$/,            'do'],
+    [/mission|vision/,        'create'],
+    [/^start/,                'do'],
+    [/engine/,                'build'],
+    [/biz|structure/,         'create'],
+    [/portfolio/,             'all'],
+    [/workflow/,              'all'],   // external and internal
+    [/week|project/,          'do'],
+    [/learning|development/,  'do'],
+    [/^notes$/,               'all'],
+    [/productiv|audit/,       'auditing'],
+    [/omni/,                  'all'],
+    [/^do$/,                  'do'],
+    [/compendium/,            'all']
+  ];
+
+  var STORE_KEY = 'mc-active-group';
+  var bar, tabs, groupBar, hintEl, divider, btns = [];
+
+  function norm(s) { return (s || '').toLowerCase().replace(/[^a-z]/g, ''); }
+
+  function homeOf(tab) {
+    var n = norm(tab.textContent);
+    for (var i = 0; i < RULES.length; i++) {
+      if (RULES[i][0].test(n)) return RULES[i][1];
+    }
+    console.warn('[tab groups] No group for tab "' + tab.textContent.trim() + '"; showing it everywhere.');
+    return 'all';
+  }
+
+  function activeTab() { return bar.querySelector('.master-tab.master-active'); }
+
+  function apply(g) {
+    try { localStorage.setItem(STORE_KEY, g); } catch (e) {}
+    btns.forEach(function (b) {
+      var on = b.getAttribute('data-group') === g;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var meta = GROUPS.filter(function (x) { return x.id === g; })[0];
+    hintEl.textContent = meta ? meta.hint : '';
+    bar.setAttribute('data-group', g);
+    tabs.forEach(function (t) {
+      var h = t._home;
+      t.classList.toggle('mc-hide', !(h === 'all' || h === g));
+      t.style.order = (h === g) ? 0 : 2;   // this group's tabs first, shared tabs after
+    });
+    divider.style.order = 1;
+  }
+
+  function choose(g) {
+    apply(g);
+    var act = activeTab();
+    if (!act || (act._home !== 'all' && act._home !== g)) {
+      var first = tabs.filter(function (t) { return t._home === g; })[0];
+      if (first) first.click();
+    }
+  }
+
+  function init() {
+    bar = document.querySelector('.master-tab-bar');
+    tabs = Array.prototype.slice.call(document.querySelectorAll('.master-tab'));
+    if (!bar || !tabs.length || bar.classList.contains('mc-grouped')) return false;
+
+    tabs.forEach(function (t) { t._home = homeOf(t); });
+
+    groupBar = document.createElement('div');
+    groupBar.className = 'mc-group-bar';
+    groupBar.setAttribute('role', 'group');
+    groupBar.setAttribute('aria-label', 'What are you doing?');
+    GROUPS.forEach(function (g) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mc-group-btn';
+      b.setAttribute('data-group', g.id);
+      b.textContent = g.label;
+      b.addEventListener('click', function () { choose(g.id); });
+      groupBar.appendChild(b);
+      btns.push(b);
+    });
+    hintEl = document.createElement('span');
+    hintEl.className = 'mc-group-hint';
+    groupBar.appendChild(hintEl);
+
+    divider = document.createElement('span');
+    divider.className = 'mc-tab-divider';
+    divider.setAttribute('aria-hidden', 'true');
+    bar.appendChild(divider);
+
+    bar.parentNode.insertBefore(groupBar, bar);
+    bar.classList.add('mc-grouped');
+
+    // Choose a starting group: last used, else the active tab's group, else Do
+    var saved = null;
+    try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
+    var valid = GROUPS.some(function (g) { return g.id === saved; });
+    var act = activeTab();
+    var start = valid ? saved
+              : (act && act._home !== 'all') ? act._home
+              : 'do';
+    apply(start);
+
+    // If something else in the app jumps to a tab hidden in this group
+    // (for example a link from one tab to another), follow it so the
+    // connection still works.
+    new MutationObserver(function () {
+      var a = activeTab();
+      if (a && a.classList.contains('mc-hide')) apply(a._home);
+    }).observe(bar, { attributes: true, attributeFilter: ['class'], subtree: true });
+
+    return true;
+  }
+
+  function start() { if (!init()) setTimeout(init, 500); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+
 </body>
 </html>
