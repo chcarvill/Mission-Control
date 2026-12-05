@@ -9503,5 +9503,156 @@ const EngineRoom = (function () {
   else start();
 })();
 </script>
+  <style id="mc-start-css">
+.mc-start-overlay {
+  position: fixed; inset: 0; z-index: 400;
+  background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center; padding: 1rem;
+}
+.mc-start-overlay.visible { display: flex; }
+.mc-start-card {
+  background: var(--surface); border: 0.5px solid var(--border2);
+  border-radius: var(--radius); padding: 1.75rem;
+  width: 100%; max-width: 460px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.mc-start-card h2 { font-family: var(--sans); font-size: 18px; font-weight: 500; color: var(--text); }
+.mc-start-card p { font-size: 13px; color: var(--text-secondary); margin-top: -6px; }
+.mc-start-choice {
+  text-align: left; display: flex; flex-direction: column; gap: 2px;
+  padding: 12px 14px; border-radius: var(--radius-sm);
+  border: 0.5px solid var(--border2); background: var(--surface2);
+  color: var(--text); font-family: var(--sans); cursor: pointer;
+  transition: border-color 0.15s;
+}
+.mc-start-choice:hover { border-color: var(--active); }
+.mc-start-choice:focus-visible,
+.mc-start-skip:focus-visible,
+.mc-start-reopen:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+.mc-start-choice strong { font-size: 14px; font-weight: 500; }
+.mc-start-choice span { font-size: 12px; color: var(--text-secondary); }
+.mc-start-skip {
+  align-self: flex-end; background: none; border: none; cursor: pointer;
+  font-family: var(--sans); font-size: 12px; color: var(--text-hint); padding: 4px 6px;
+}
+.mc-start-skip:hover { color: var(--text-secondary); }
+.mc-start-reopen {
+  margin-left: auto; background: none; border: none; cursor: pointer;
+  font-family: var(--sans); font-size: 12px; color: var(--text-hint); padding: 6px 4px;
+}
+.mc-start-reopen:hover { color: var(--active); }
+</style>
+
+<script id="mc-start-js">
+(function () {
+  // true = ask every time the app opens; false = ask once a day
+  var ALWAYS_ASK = false;
+  var KEY = 'mc-start-last';
+
+  // 'label' must match the group button text exactly
+  var CHOICES = [
+    { label: 'Create offering', hint: 'Decide what you are offering and why.' },
+    { label: 'Build systems',   hint: 'Design the processes behind the offering.' },
+    { label: 'Do tasks',        hint: 'Work through what needs doing.' },
+    { label: 'Auditing',        hint: 'Review how things are going.' }
+  ];
+
+  var overlay, firstChoice;
+
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  function lastSeen() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function markSeen() { try { localStorage.setItem(KEY, today()); } catch (e) {} }
+
+  function groupButton(label) {
+    return Array.prototype.filter.call(document.querySelectorAll('.mc-group-btn'), function (b) {
+      return b.textContent.trim() === label;
+    })[0];
+  }
+
+  function open() {
+    overlay.classList.add('visible');
+    if (firstChoice) firstChoice.focus();
+  }
+  function close() {
+    overlay.classList.remove('visible');
+    markSeen();
+  }
+
+  function init() {
+    var bar = document.querySelector('.mc-group-bar');
+    if (!bar || document.querySelector('.mc-start-overlay')) return !!bar;
+
+    overlay = document.createElement('div');
+    overlay.className = 'mc-start-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'mc-start-title');
+
+    var card = document.createElement('div');
+    card.className = 'mc-start-card';
+
+    var h = document.createElement('h2');
+    h.id = 'mc-start-title';
+    h.textContent = 'What are you here to do?';
+    var p = document.createElement('p');
+    p.textContent = 'Pick one and the app will take you to the right place.';
+    card.appendChild(h);
+    card.appendChild(p);
+
+    CHOICES.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mc-start-choice';
+      var s = document.createElement('strong');
+      s.textContent = c.label;
+      var t = document.createElement('span');
+      t.textContent = c.hint;
+      b.appendChild(s);
+      b.appendChild(t);
+      b.addEventListener('click', function () {
+        var gb = groupButton(c.label);
+        close();
+        if (gb) gb.click();
+      });
+      if (!firstChoice) firstChoice = b;
+      card.appendChild(b);
+    });
+
+    var skip = document.createElement('button');
+    skip.type = 'button';
+    skip.className = 'mc-start-skip';
+    skip.textContent = 'Skip for now';
+    skip.addEventListener('click', close);
+    card.appendChild(skip);
+
+    overlay.appendChild(card);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && overlay.classList.contains('visible')) close();
+    });
+    document.body.appendChild(overlay);
+
+    // A button to bring the prompt back at any time
+    var again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'mc-start-reopen';
+    again.textContent = 'Where do I start?';
+    again.addEventListener('click', open);
+    bar.appendChild(again);
+
+    if (ALWAYS_ASK || lastSeen() !== today()) open();
+    return true;
+  }
+
+  var tries = 0;
+  (function wait() {
+    if (init() || ++tries > 20) return;
+    setTimeout(wait, 250);
+  })();
+})();
+</script>
 </body>
 </html>
