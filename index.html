@@ -9820,5 +9820,412 @@ const EngineRoom = (function () {
   })();
 })();
 </script>
+  <style id="mc-map-css">
+.mc-map-btn:focus-visible,
+.mc-map-card button:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+
+.mc-map-overlay {
+  position: fixed; inset: 0; z-index: 450;
+  background: var(--bg);
+  display: none; flex-direction: column;
+}
+.mc-map-overlay.visible { display: flex; }
+.mc-map-top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 0.5px solid var(--border);
+  background: var(--surface);
+}
+.mc-map-title {
+  font-family: var(--sans); font-size: 15px; font-weight: 500;
+  color: var(--text); margin-right: 8px;
+}
+.mc-map-btn {
+  font-family: var(--sans); font-size: 12px;
+  padding: 6px 12px; border-radius: 20px;
+  border: 0.5px solid var(--border2);
+  background: transparent; color: var(--text-secondary); cursor: pointer;
+}
+.mc-map-btn:hover { color: var(--text); border-color: var(--text-hint); }
+.mc-map-btn.on { color: var(--active); border-color: var(--active); background: var(--active-bg); }
+.mc-map-spacer { flex: 1; }
+.mc-map-hint {
+  font-family: var(--sans); font-size: 12px; color: var(--text-hint);
+  padding: 0.5rem 1.25rem; border-bottom: 0.5px solid var(--border);
+}
+.mc-map-scroll { flex: 1; overflow: auto; position: relative; }
+.mc-map-surface { position: relative; width: 2400px; height: 1600px; }
+.mc-map-svg {
+  position: absolute; left: 0; top: 0; width: 2400px; height: 1600px;
+  pointer-events: none;
+}
+.mc-map-x { cursor: pointer; pointer-events: all; opacity: 0.55; }
+.mc-map-x:hover { opacity: 1; }
+.mc-map-x circle { fill: var(--surface); stroke: var(--border2); stroke-width: 0.5; }
+.mc-map-x text { fill: var(--text-secondary); font-family: var(--sans); font-size: 12px; }
+
+.mc-map-card {
+  position: absolute; width: 160px; box-sizing: border-box;
+  padding: 8px 10px 10px; border-radius: var(--radius-sm);
+  border: 0.5px solid; touch-action: none; cursor: grab; user-select: none;
+  font-family: var(--sans);
+}
+.mc-map-card.biz    { border-color: #1D9E75; background: rgba(29, 158, 117, 0.16); }
+.mc-map-card.shared { border-color: #7F77DD; background: rgba(127, 119, 221, 0.16); }
+.mc-map-card.pick   { outline: 2px solid var(--active); }
+.mc-map-tag {
+  background: none; border: none; padding: 0; cursor: pointer;
+  font-family: var(--sans); font-size: 11px; color: var(--text-hint);
+}
+.mc-map-tag:hover { color: var(--text); }
+.mc-map-name {
+  font-size: 14px; font-weight: 500; color: var(--text);
+  margin-top: 2px; word-break: break-word; outline: none;
+}
+.mc-map-name[contenteditable="true"] {
+  cursor: text; user-select: text; border-bottom: 0.5px dashed var(--text-hint);
+}
+.mc-map-ctl { position: absolute; top: 4px; right: 6px; display: flex; gap: 2px; }
+.mc-map-ctl button {
+  background: none; border: none; cursor: pointer;
+  color: var(--text-hint); font-size: 13px; padding: 0 3px;
+}
+.mc-map-ctl button:hover { color: var(--text); }
+</style>
+
+<script id="mc-map-js">
+(function () {
+  var KEY = 'mc-ecosystem-map';
+  var CARD_W = 160, SURF_W = 2400, SURF_H = 1600;
+  var NS = 'http://www.w3.org/2000/svg';
+
+  var state, overlay, scrollEl, surface, svg, hint, linkBtn, openBtn;
+  var els = {}, linkMode = false, linkFrom = null, raf = 0, prevOverflow = '';
+
+  var DEFAULT_HINT = 'Drag cards to move them. Double-click a name, or use the pencil, to rename.';
+
+  function uid() { return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  function seed() {
+    return {
+      cards: [
+        { id: 'gdayx7', name: "G'day X 7", type: 'shared', x: 520, y: 260 },
+        { id: 'bizA', name: 'Business A', type: 'biz', x: 240, y: 90 },
+        { id: 'bizB', name: 'Business B', type: 'biz', x: 800, y: 90 },
+        { id: 'bizC', name: 'Business C', type: 'biz', x: 520, y: 460 }
+      ],
+      links: [
+        { id: 'l1', from: 'gdayx7', to: 'bizA' },
+        { id: 'l2', from: 'gdayx7', to: 'bizB' },
+        { id: 'l3', from: 'gdayx7', to: 'bizC' }
+      ]
+    };
+  }
+
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.cards) && Array.isArray(s.links)) return s;
+    } catch (e) {}
+    return seed();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function sv(tag, attrs) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+  function cardById(id) { return state.cards.filter(function (c) { return c.id === id; })[0]; }
+
+  /* ---------- links ---------- */
+  function clip(cx, cy, hw, hh, tx, ty) {
+    var dx = tx - cx, dy = ty - cy;
+    if (!dx && !dy) return [cx, cy];
+    var t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+    return [cx + dx * t, cy + dy * t];
+  }
+
+  function renderLinks() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var defs = sv('defs', {});
+    var m = sv('marker', { id: 'mc-map-arrow', viewBox: '0 0 10 10', refX: '8', refY: '5',
+      markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' });
+    m.appendChild(sv('path', { d: 'M2 1L8 5L2 9', fill: 'none', stroke: 'context-stroke',
+      'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    defs.appendChild(m);
+    svg.appendChild(defs);
+
+    state.links.forEach(function (l) {
+      var a = cardById(l.from), b = cardById(l.to), ea = els[l.from], eb = els[l.to];
+      if (!a || !b || !ea || !eb) return;
+      var aw = ea.offsetWidth, ah = ea.offsetHeight, bw = eb.offsetWidth, bh = eb.offsetHeight;
+      var ax = a.x + aw / 2, ay = a.y + ah / 2, bx = b.x + bw / 2, by = b.y + bh / 2;
+      var p1 = clip(ax, ay, aw / 2 + 4, ah / 2 + 4, bx, by);
+      var p2 = clip(bx, by, bw / 2 + 6, bh / 2 + 6, ax, ay);
+      var color = a.type === 'shared' ? '#7F77DD' : '#1D9E75';
+      svg.appendChild(sv('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1],
+        stroke: color, 'stroke-width': '1.5', 'marker-end': 'url(#mc-map-arrow)' }));
+
+      var g = sv('g', { 'class': 'mc-map-x' });
+      var mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2;
+      g.appendChild(sv('circle', { cx: mx, cy: my, r: 9 }));
+      var t = sv('text', { x: mx, y: my, 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+      t.textContent = '\u00d7';
+      g.appendChild(t);
+      var title = sv('title', {});
+      title.textContent = 'Remove this link';
+      g.appendChild(title);
+      g.addEventListener('click', function () {
+        state.links = state.links.filter(function (x) { return x.id !== l.id; });
+        save(); renderLinks();
+      });
+      svg.appendChild(g);
+    });
+  }
+
+  function queueLinks() {
+    if (raf) return;
+    raf = requestAnimationFrame(function () { raf = 0; renderLinks(); });
+  }
+
+  /* ---------- link mode ---------- */
+  function setLinkMode(on) {
+    linkMode = on; linkFrom = null;
+    linkBtn.classList.toggle('on', on);
+    hint.textContent = on
+      ? 'Click the card that supports, then click the card it supports. Press Escape to cancel.'
+      : DEFAULT_HINT;
+    Object.keys(els).forEach(function (id) { els[id].classList.remove('pick'); });
+  }
+
+  function pickCard(c) {
+    if (!linkFrom) {
+      linkFrom = c.id;
+      els[c.id].classList.add('pick');
+      hint.textContent = 'Now click the card it supports.';
+      return;
+    }
+    if (linkFrom !== c.id) {
+      var exists = state.links.some(function (l) { return l.from === linkFrom && l.to === c.id; });
+      if (!exists) state.links.push({ id: uid(), from: linkFrom, to: c.id });
+      save();
+    }
+    setLinkMode(false);
+    renderLinks();
+  }
+
+  /* ---------- cards ---------- */
+  function startEdit(c, nameEl) {
+    nameEl.contentEditable = 'true';
+    nameEl.focus();
+    var r = document.createRange();
+    r.selectNodeContents(nameEl);
+    var sel = window.getSelection();
+    sel.removeAllRanges(); sel.addRange(r);
+
+    function done(commit) {
+      nameEl.removeEventListener('blur', onBlur);
+      nameEl.removeEventListener('keydown', onKey);
+      nameEl.contentEditable = 'false';
+      if (commit) {
+        var v = nameEl.textContent.replace(/\s+/g, ' ').trim().slice(0, 60);
+        if (v) c.name = v;
+      }
+      nameEl.textContent = c.name;
+      save(); renderLinks();
+    }
+    function onBlur() { done(true); }
+    function onKey(e) {
+      if (e.key === 'Enter') { e.preventDefault(); done(true); }
+      else if (e.key === 'Escape') { e.stopPropagation(); done(false); }
+    }
+    nameEl.addEventListener('blur', onBlur);
+    nameEl.addEventListener('keydown', onKey);
+  }
+
+  function makeCard(c) {
+    var d = el('div', 'mc-map-card ' + (c.type === 'shared' ? 'shared' : 'biz'));
+    d.style.left = c.x + 'px';
+    d.style.top = c.y + 'px';
+
+    var tag = el('button', 'mc-map-tag', c.type === 'shared' ? 'Shared service' : 'Business');
+    tag.type = 'button';
+    tag.title = 'Click to switch between business and shared service';
+    tag.addEventListener('click', function () {
+      c.type = c.type === 'shared' ? 'biz' : 'shared';
+      save(); render();
+    });
+
+    var nameEl = el('div', 'mc-map-name', c.name);
+
+    var ctl = el('div', 'mc-map-ctl');
+    var edit = el('button', null, '\u270e');
+    edit.type = 'button'; edit.setAttribute('aria-label', 'Rename ' + c.name);
+    edit.addEventListener('click', function () { startEdit(c, nameEl); });
+    var del = el('button', null, '\u00d7');
+    del.type = 'button'; del.setAttribute('aria-label', 'Delete ' + c.name);
+    del.addEventListener('click', function () {
+      if (!confirm('Delete "' + c.name + '" and its links?')) return;
+      state.cards = state.cards.filter(function (x) { return x.id !== c.id; });
+      state.links = state.links.filter(function (l) { return l.from !== c.id && l.to !== c.id; });
+      save(); render();
+    });
+    ctl.appendChild(edit); ctl.appendChild(del);
+
+    d.appendChild(tag); d.appendChild(nameEl); d.appendChild(ctl);
+
+    d.addEventListener('dblclick', function (e) {
+      if (e.target.closest('button') || linkMode) return;
+      startEdit(c, nameEl);
+    });
+    d.addEventListener('click', function (e) {
+      if (!linkMode || e.target.closest('button')) return;
+      pickCard(c);
+    });
+    d.addEventListener('pointerdown', function (e) {
+      if (linkMode || e.target.closest('button') || nameEl.isContentEditable) return;
+      var sx = e.clientX, sy = e.clientY, ox = c.x, oy = c.y;
+      d.setPointerCapture(e.pointerId);
+      d.style.cursor = 'grabbing'; d.style.zIndex = '5';
+      function mv(ev) {
+        c.x = Math.max(0, Math.min(SURF_W - CARD_W, ox + ev.clientX - sx));
+        c.y = Math.max(0, Math.min(SURF_H - d.offsetHeight, oy + ev.clientY - sy));
+        d.style.left = c.x + 'px'; d.style.top = c.y + 'px';
+        queueLinks();
+      }
+      function up() {
+        d.removeEventListener('pointermove', mv);
+        d.removeEventListener('pointerup', up);
+        d.removeEventListener('pointercancel', up);
+        d.style.cursor = ''; d.style.zIndex = '';
+        save();
+      }
+      d.addEventListener('pointermove', mv);
+      d.addEventListener('pointerup', up);
+      d.addEventListener('pointercancel', up);
+    });
+
+    els[c.id] = d;
+    d._name = nameEl;
+    return d;
+  }
+
+  function render() {
+    Array.prototype.slice.call(surface.querySelectorAll('.mc-map-card')).forEach(function (n) {
+      surface.removeChild(n);
+    });
+    els = {};
+    state.cards.forEach(function (c) { surface.appendChild(makeCard(c)); });
+    renderLinks();
+  }
+
+  function addCard(type) {
+    var n = state.cards.length % 6;
+    var c = {
+      id: uid(),
+      name: type === 'shared' ? 'New shared service' : 'New business',
+      type: type,
+      x: Math.min(SURF_W - CARD_W, scrollEl.scrollLeft + 60 + n * 28),
+      y: Math.min(SURF_H - 80, scrollEl.scrollTop + 60 + n * 28)
+    };
+    state.cards.push(c);
+    save(); render();
+    startEdit(c, els[c.id]._name);
+  }
+
+  /* ---------- overlay ---------- */
+  function build() {
+    overlay = el('div', 'mc-map-overlay');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'Ecosystem map');
+
+    var top = el('div', 'mc-map-top');
+    top.appendChild(el('span', 'mc-map-title', 'Ecosystem map'));
+
+    function btn(label, fn) {
+      var b = el('button', 'mc-map-btn', label);
+      b.type = 'button'; b.addEventListener('click', fn);
+      top.appendChild(b); return b;
+    }
+    btn('+ Business', function () { addCard('biz'); });
+    btn('+ Shared service', function () { addCard('shared'); });
+    linkBtn = btn('Link cards', function () { setLinkMode(!linkMode); });
+    top.appendChild(el('span', 'mc-map-spacer'));
+    btn('Reset', function () {
+      if (!confirm('Clear the whole map and go back to the example?')) return;
+      state = seed(); save(); setLinkMode(false); render();
+    });
+    var close = btn('Close', closeMap);
+    overlay._close = close;
+
+    hint = el('div', 'mc-map-hint', DEFAULT_HINT);
+
+    scrollEl = el('div', 'mc-map-scroll');
+    surface = el('div', 'mc-map-surface');
+    svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'mc-map-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    surface.appendChild(svg);
+    scrollEl.appendChild(surface);
+
+    overlay.appendChild(top);
+    overlay.appendChild(hint);
+    overlay.appendChild(scrollEl);
+    document.body.appendChild(overlay);
+  }
+
+  function openMap() {
+    if (!overlay) { state = load(); build(); }
+    prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    overlay.classList.add('visible');
+    setLinkMode(false);
+    render();
+    overlay._close.focus();
+  }
+
+  function closeMap() {
+    if (!overlay) return;
+    setLinkMode(false);
+    overlay.classList.remove('visible');
+    document.body.style.overflow = prevOverflow;
+    if (openBtn) openBtn.focus();
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !overlay || !overlay.classList.contains('visible')) return;
+    var a = document.activeElement;
+    if (a && a.isContentEditable) return;
+    if (linkMode) setLinkMode(false); else closeMap();
+  });
+
+  /* ---------- the button that opens it ---------- */
+  function init() {
+    var left = document.querySelector('.mc-side-left');
+    if (!left) return false;
+    if (left.querySelector('.mc-map-open')) return true;
+    openBtn = el('button', 'mc-item mc-map-open', 'Ecosystem map');
+    openBtn.type = 'button';
+    openBtn.addEventListener('click', openMap);
+    var note = left.querySelector('.mc-side-note');
+    if (note) left.insertBefore(openBtn, note); else left.appendChild(openBtn);
+    return true;
+  }
+
+  var n = 0;
+  (function wait() {
+    if (init() || ++n > 40) return;
+    setTimeout(wait, 250);
+  })();
+})();
+</script>
 </body>
 </html>
