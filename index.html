@@ -4103,6 +4103,71 @@
         </ul>
       </div>
     </details>
+    <details class="cp-sec">
+      <summary>Menus, start prompt, backup and Ecosystem map</summary>
+      <div class="cp-body">
+        <h4>The group buttons and menus</h4>
+        <p>Four buttons sit under the header: <b>Create offering</b>, <b>Build systems</b>, <b>Do tasks</b> and <b>Auditing</b>. Pick one and the menu to the right of the divider shows that group's tabs. The menu to the left of the divider is the same in every group.</p>
+        <ul>
+          <li><b>Create offering</b> — Mission/Vision, Biz Structures.</li>
+          <li><b>Build systems</b> — Engine Room.</li>
+          <li><b>Do tasks</b> — Start, Do, Week's Projects, Calendar, Learning &amp; Development.</li>
+          <li><b>Auditing</b> — Productiveness.</li>
+          <li><b>Always on the left</b> — Portfolio, Workflow (external), Workflow (internal), Omnis, Notes, Compendium, Ecosystem map.</li>
+          <li><b>Calendar</b> is the Homepage tab under its menu name. The page itself may still say Homepage.</li>
+          <li>The original tab bar is still in the page but hidden. The new menus click the original tabs, so links between tabs keep working. If something jumps to a tab in another group, the right-hand menu switches to follow it.</li>
+          <li>Any tab the menus don't recognise appears at the end of the left-hand menu under <b>Other</b>, so nothing gets lost.</li>
+        </ul>
+
+        <h4>The start prompt</h4>
+        <ul>
+          <li>When you open the app, a box asks <b>What are you here to do?</b> Pick a group and it takes you to that group's first tab. For Do tasks, that is Start.</li>
+          <li>It appears once a day. <b>Skip for now</b> (or Escape) closes it without choosing.</li>
+          <li>The <b>Where do I start?</b> link at the top right brings it back at any time.</li>
+        </ul>
+
+        <h4>Back up and restore</h4>
+        <ul>
+          <li><b>Back up data</b> (top right, under Where do I start?) downloads one file, <b>mission-control-backup-DATE.json</b>, holding everything this browser has saved for the app. That includes the tabs that Portfolio → Export backup leaves out: Mission/Vision, Learning &amp; Dev, Omnis and the Ecosystem map.</li>
+          <li><b>Restore data</b> reads a backup file back in. It asks you to confirm, overwrites matching items in this browser, then reloads the app. Anything not in the file is left alone.</li>
+          <li>It sits alongside the existing backups (Portfolio → Export backup and Portfolio → Manage Activities → Backup my data) and doesn't replace them. It is the only one that saves everything in a single file.</li>
+          <li>Data is per browser and per device. To move it between devices, back up on one and restore on the other.</li>
+          <li>Back up once a week and after any big session of work. Keep the last few files, and test a restore at least once.</li>
+        </ul>
+
+        <h4>The Ecosystem map</h4>
+        <p>Open it from <b>Ecosystem map</b> at the end of the left-hand menu. It opens full-screen. <b>Close</b> (or Escape) takes you back.</p>
+        <ul>
+          <li><b>Rename a card:</b> double-click its name, or click the pencil, then press Enter.</li>
+          <li><b>Add a card:</b> <b>+ Business</b> or <b>+ Shared service</b>.</li>
+          <li><b>Switch a card's type:</b> click the small label on the card. Businesses are teal and shared services are purple.</li>
+          <li><b>Move a card:</b> drag it. The arrows follow.</li>
+          <li><b>Link two cards:</b> click <b>Link cards</b>, then the card that supports, then the card it supports. Click the × on an arrow to remove it.</li>
+          <li><b>Delete a card:</b> click the × on the card and confirm. Its links go with it.</li>
+          <li><b>Start again:</b> <b>Reset</b> returns the map to the example.</li>
+          <li>The map saves as you go, in this browser. There is no undo. Not yet included: notes on cards, labels on links, and highlighting related cards in each mode.</li>
+        </ul>
+
+        <h4>Settings you can change</h4>
+        <p>These sit near the top of the added script blocks at the very bottom of index.html.</p>
+        <ul>
+          <li><b>STICKY_MENUS</b> (script id mc-groups-js): true keeps the menus under the header as you scroll; false lets them scroll away.</li>
+          <li><b>GROUPS</b> and <b>SHARED</b> (same script): which tabs sit in each group, their order and their menu names. Tabs are matched by their label, so if you rename a tab, update its line here or it will appear under Other.</li>
+          <li><b>ALWAYS_ASK</b> (script id mc-start-js): false asks once a day; true asks every time the app opens.</li>
+          <li><b>seed</b> (script id mc-map-js): the example cards and links shown at the start and after Reset.</li>
+        </ul>
+
+        <h4>If something goes wrong</h4>
+        <ul>
+          <li><b>Nothing has changed after an update:</b> reopen the app, wait a few seconds, then fully close and reopen it (see Installing, updating and troubleshooting).</li>
+          <li><b>The group buttons or menus are missing:</b> the mc-groups block may not be above the closing body tag. The start prompt, backup links and Ecosystem map all depend on it.</li>
+          <li><b>Two copies of something:</b> a block was pasted twice. Delete one, from its opening style tag to its closing script tag.</li>
+          <li><b>A tab is in the wrong group or under Other:</b> check its name against the GROUPS and SHARED lists.</li>
+          <li><b>To remove a feature:</b> delete its block, from the opening style tag to the closing script tag. The others keep working, except those that depend on mc-groups.</li>
+          <li>Open your browser's developer console. Messages starting with [tab groups] name any tab that could not be matched.</li>
+        </ul>
+      </div>
+    </details>
   </div>
 </div>
 
