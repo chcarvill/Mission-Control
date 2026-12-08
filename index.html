@@ -10598,15 +10598,14 @@ const EngineRoom = (function () {
 /* Slightly wider heading buttons so the hint fits beside the first one */
 .lcx-toggle { flex-basis: 240px; }
 .lcx-clickme {
-  font-family: var(--mono); font-size: 11px; color: var(--text-secondary);
-  border: 0.5px solid var(--border2); border-radius: 20px;
-  padding: 1px 8px; margin-left: 8px; white-space: nowrap;
+  font-family: var(--sans); font-size: 12px; color: var(--text-secondary);
+  margin-left: 8px; white-space: nowrap;
 }
 </style>
 
 <script id="mc-clickme-js">
 (function () {
-  // Adds a small "click me" beside the first file type of the first project.
+  // Adds the plain text "(click me)" beside the first file type of the first project.
   // Paste this block AFTER the file types block.
   function add() {
     var host = document.getElementById('portfolio-locations-view');
@@ -10615,7 +10614,7 @@ const EngineRoom = (function () {
     var hint = document.createElement('span');
     hint.className = 'lcx-clickme';
     hint.setAttribute('aria-hidden', 'true');
-    hint.textContent = 'click me';
+    hint.textContent = '(click me)';
     first.appendChild(hint);
   }
 
