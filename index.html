@@ -10298,5 +10298,301 @@ const EngineRoom = (function () {
 .mc-navwrap .mc-divider { order: 2; width: 100%; height: 1px; align-self: auto; margin: 6px 0; flex: none; }
 .mc-navwrap .mc-side-left { order: 3; }
 </style>
+  <style id="mc-files-css">
+.lcx-top { font-family: var(--mono); font-size: 12px; color: #e5a94a; padding: 0 2px 12px; line-height: 1.5; }
+.lcx-top.ok { color: var(--text-hint); }
+.lcx-gap { font-family: var(--mono); font-size: 11px; color: #e5a94a; text-align: right; line-height: 1.4; }
+.lcx-gap.ok { color: #5cc9a0; }
+.lcx-sec { border-top: 0.5px solid var(--border); }
+.lcx-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 2px; }
+.lcx-toggle {
+  display: flex; align-items: center; gap: 10px; flex: 0 0 190px;
+  background: none; border: none; cursor: pointer; text-align: left; padding: 4px 0;
+  font-family: var(--sans); font-size: 13px; color: var(--text);
+}
+.lcx-toggle::before {
+  content: '\25B8'; color: var(--text-hint); font-size: 11px; transition: transform 0.15s;
+}
+.lcx-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
+.lcx-toggle:focus-visible { outline: 2px solid var(--text-hint); outline-offset: 2px; }
+.lcx-label { flex: 1 1 auto; font-family: var(--sans); font-size: 13px; color: var(--text); padding: 4px 0; }
+.lcx-head .lcx-what { flex: 1 1 220px; width: auto; min-width: 0; }
+.lcx-chip {
+  font-family: var(--mono); font-size: 11px; padding: 1px 8px; border-radius: 20px;
+  border: 0.5px solid var(--border2); color: var(--text-hint); margin-left: auto;
+  white-space: nowrap;
+}
+.lcx-chip.ok   { color: #5cc9a0; border-color: rgba(92, 201, 160, 0.4); }
+.lcx-chip.miss { color: #e5a94a; border-color: rgba(229, 169, 74, 0.45); }
+.lcx-body { padding: 0 0 6px 18px; }
+.lcx-hint { font-family: var(--sans); font-size: 12px; color: var(--text-hint); padding: 0 2px 8px; line-height: 1.5; }
+</style>
+
+<script id="mc-files-js">
+(function () {
+  // ---- The file types. Edit this list to add, remove, reorder or rename them. ----
+  // core: true  = flagged as "missing" when nothing is recorded for it.
+  var CATS = [
+    { key: 'structure',  label: 'Business structure',     core: true,
+      hint: 'Registration, ABN/ACN, constitution or trust deed, ownership records, insurance.' },
+    { key: 'branding',   label: 'Branding',               core: true,
+      hint: 'Logos, colours, fonts, brand guide, templates.' },
+    { key: 'product',    label: 'Product',                core: true,
+      hint: 'Current offerings: delivery materials, price lists, product files.' },
+    { key: 'burgeoning', label: 'Burgeoning product',     core: false,
+      hint: 'Offerings still in development: drafts, prototypes, research.' },
+    { key: 'legal',      label: 'Legal and contracts',    core: false,
+      hint: 'Agreements, terms and conditions, privacy policy, licences.' },
+    { key: 'finance',    label: 'Finance and tax',        core: false,
+      hint: 'Invoices, bookkeeping, tax records, bank documents.' },
+    { key: 'marketing',  label: 'Marketing and content',  core: false,
+      hint: 'Website, social media, photos, campaigns.' },
+    { key: 'processes',  label: 'Processes and templates', core: false,
+      hint: 'Step-by-step procedures, checklists, standard documents.' },
+    { key: 'other',      label: 'Other',                  core: false, hint: '' }
+  ];
+
+  var OPEN = {};
+
+  function filled(r) { return !!(((r.loc || '') + (r.link || '') + (r.what || '')).trim()); }
+  function catKey(r) { return CATS.some(function (c) { return c.key === r.cat; }) ? r.cat : ''; }
+
+  function summarise(rows) {
+    var counts = {}, unsorted = 0;
+    CATS.forEach(function (c) { counts[c.key] = 0; });
+    rows.forEach(function (r) {
+      if (!filled(r)) return;
+      var k = catKey(r);
+      if (k) counts[k]++; else unsorted++;
+    });
+    var missing = CATS.filter(function (c) { return c.core && !counts[c.key]; })
+                      .map(function (c) { return c.label; });
+    return { counts: counts, missing: missing, unsorted: unsorted };
+  }
+
+  function gapText(s) {
+    var t = s.missing.length ? 'Missing: ' + s.missing.join(', ') : 'Core files recorded';
+    if (s.unsorted) t += ' \u00b7 ' + s.unsorted + ' to sort';
+    return t;
+  }
+  function gapOk(s) { return !s.missing.length && !s.unsorted; }
+
+  function chipInfo(c, n) {
+    if (n) return { cls: 'ok', text: n + ' recorded' };
+    return c.core ? { cls: 'miss', text: 'missing' } : { cls: '', text: 'empty' };
+  }
+
+  function rowHtml(pid, r, showType) {
+    var id = r.id;
+    var typeCell = showType
+      ? '<td><select class="bs-in" onchange="lcxSetCat(' + pid + ", '" + id + "', this.value)\">" +
+        '<option value="">Choose type\u2026</option>' +
+        CATS.map(function (c) { return '<option value="' + c.key + '">' + esc(c.label) + '</option>'; }).join('') +
+        '</select></td>'
+      : '';
+    var linkVal = (r.link || '').trim();
+    return '<tr>' +
+      '<td><input class="bs-in" type="text" placeholder="e.g. Google Drive, Notion, laptop\u2026" value="' + esc(r.loc || '') +
+        '" oninput="lcxEdit(' + pid + ", '" + id + "', 'loc', this)\"></td>" +
+      '<td><div class="lc-link"><input class="bs-in" type="text" placeholder="Link or folder path" value="' + esc(r.link || '') +
+        '" oninput="lcxEdit(' + pid + ", '" + id + "', 'link', this)\">" +
+        '<a class="lc-open" target="_blank" rel="noopener noreferrer" title="Open link"' +
+        (lcIsUrl(r.link) ? ' href="' + esc(linkVal) + '"' : ' style="display:none;"') + '>\u2197</a></div></td>' +
+      '<td><input class="bs-in" type="text" placeholder="Files / info stored here" value="' + esc(r.what || '') +
+        '" oninput="lcxEdit(' + pid + ", '" + id + "', 'what', this)\"></td>" +
+      typeCell +
+      '<td><button class="lc-del" title="Remove this row" onclick="lcxDel(' + pid + ", '" + id + "')\">\u00d7</button></td>" +
+      '</tr>';
+  }
+
+  function tableHtml(pid, rows, showType) {
+    return '<div class="lc-scroll"><table class="lc-table"><thead><tr>' +
+      '<th style="width:26%;">Location</th><th style="width:34%;">Link / path</th><th>What\'s kept there</th>' +
+      (showType ? '<th style="width:20%;">Type</th>' : '') +
+      '<th style="width:30px;"></th></tr></thead><tbody>' +
+      rows.map(function (r) { return rowHtml(pid, r, showType); }).join('') +
+      '</tbody></table></div>';
+  }
+
+  // What each file type means for each project, saved separately from the file rows
+  var NOTES_KEY = 'mc_pf_loc_notes';
+  function notesLoad() {
+    try {
+      var o = JSON.parse(localStorage.getItem(NOTES_KEY));
+      return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    } catch (e) { return {}; }
+  }
+  function notesSave(o) { try { localStorage.setItem(NOTES_KEY, JSON.stringify(o)); } catch (e) {} }
+
+  function sectionHtml(pid, c, rows) {
+    var n = rows.filter(filled).length;
+    var chip = chipInfo(c, n);
+    var key = pid + '|' + c.key;
+    var isOpen = OPEN[key] !== undefined ? OPEN[key] : rows.length > 0;
+    var note = (notesLoad()[pid] || {})[c.key] || '';
+    return '<div class="lcx-sec" data-lcx="' + key + '">' +
+      '<div class="lcx-head">' +
+        '<button type="button" class="lcx-toggle" aria-expanded="' + isOpen + '" onclick="lcxToggle(' + pid + ", '" + c.key + "', this)\">" +
+          esc(c.label) + '</button>' +
+        '<input class="bs-in lcx-what" type="text" placeholder="What\'s kept here?" aria-label="What\'s kept here? ' + esc(c.label) +
+          '" value="' + esc(note) + '" oninput="lcxNote(' + pid + ", '" + c.key + "', this)\">" +
+        '<span class="lcx-chip ' + chip.cls + '">' + chip.text + '</span>' +
+      '</div>' +
+      '<div class="lcx-body"' + (isOpen ? '' : ' hidden') + '>' +
+        (c.hint ? '<div class="lcx-hint">Examples: ' + esc(c.hint) + '</div>' : '') +
+        (rows.length ? tableHtml(pid, rows, false) : '') +
+        "<button class=\"lc-add\" onclick=\"lcxAdd(" + pid + ", '" + c.key + "')\">+ Add file location</button>" +
+      '</div></div>';
+  }
+
+  function unsortedHtml(pid, rows, s) {
+    if (!rows.length) return '';
+    return '<div class="lcx-sec" data-lcx="' + pid + '|unsorted">' +
+      '<div class="lcx-head"><span class="lcx-label">Not yet sorted</span>' +
+      '<span class="lcx-chip miss">' + (s.unsorted || rows.length) + ' to sort</span></div>' +
+      '<div class="lcx-body"><div class="lcx-hint">These were added before file types existed. Choose a type for each one and it moves into that section.</div>' +
+      tableHtml(pid, rows, true) + '</div></div>';
+  }
+
+  function topText(items, m) {
+    var bad = items.filter(function (p) { return summarise(m[p.id] || []).missing.length; }).length;
+    var core = CATS.filter(function (c) { return c.core; }).map(function (c) { return c.label; }).join(', ');
+    return bad
+      ? { ok: false, text: bad + ' of ' + items.length + ' projects are missing core files (' + core + ').' }
+      : { ok: true, text: 'Every project has its core files recorded.' };
+  }
+
+  function refreshTop() {
+    var el = document.getElementById('lcx-top');
+    if (!el) return;
+    var t = topText(loadPortfolio(), lcLoad());
+    el.textContent = t.text;
+    el.className = 'lcx-top' + (t.ok ? ' ok' : '');
+  }
+
+  // Update the flags in place (without redrawing, so typing is not interrupted)
+  function refresh(pid) {
+    var s = summarise(lcLoad()[pid] || []);
+    CATS.forEach(function (c) {
+      var sec = document.querySelector('[data-lcx="' + pid + '|' + c.key + '"]');
+      var chip = sec && sec.querySelector('.lcx-chip');
+      if (!chip) return;
+      var info = chipInfo(c, s.counts[c.key]);
+      chip.className = 'lcx-chip ' + info.cls;
+      chip.textContent = info.text;
+    });
+    var gap = document.querySelector('[data-lcx-gap="' + pid + '"]');
+    if (gap) { gap.textContent = gapText(s); gap.className = 'lcx-gap' + (gapOk(s) ? ' ok' : ''); }
+    refreshTop();
+  }
+
+  window.lcxToggle = function (pid, cat, btn) {
+    var sec = btn.closest('.lcx-sec');
+    var body = sec && sec.querySelector('.lcx-body');
+    if (!body) return;
+    var open = body.hidden;          // currently closed, so this click opens it
+    body.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    OPEN[pid + '|' + cat] = open;
+  };
+
+  window.lcxNote = function (pid, cat, el) {
+    var o = notesLoad();
+    if (!o[pid]) o[pid] = {};
+    if (el.value.trim()) o[pid][cat] = el.value; else delete o[pid][cat];
+    if (!Object.keys(o[pid]).length) delete o[pid];
+    notesSave(o);
+  };
+
+  window.lcxEdit = function (pid, rid, field, el) {
+    var m = lcLoad(), rows = m[pid] || [];
+    var row = rows.filter(function (r) { return r.id === rid; })[0];
+    if (!row) return;
+    row[field] = el.value;
+    m[pid] = rows;
+    lcSaveAll(m);
+    if (field === 'link') {
+      var a = el.parentNode.querySelector('.lc-open');
+      if (a) {
+        if (lcIsUrl(el.value)) { a.href = el.value.trim(); a.style.display = ''; }
+        else { a.removeAttribute('href'); a.style.display = 'none'; }
+      }
+    }
+    refresh(pid);
+  };
+
+  window.lcxAdd = function (pid, cat) {
+    var m = lcLoad(), rows = m[pid] || [];
+    rows.push({ id: lcNewId(), loc: '', link: '', what: '', cat: cat });
+    m[pid] = rows;
+    lcSaveAll(m);
+    OPEN[pid + '|' + cat] = true;
+    window.renderPfLocations();
+    var sec = document.querySelector('[data-lcx="' + pid + '|' + cat + '"]');
+    var inputs = sec && sec.querySelectorAll('tbody tr:last-child input');
+    if (inputs && inputs[0]) inputs[0].focus();
+  };
+
+  window.lcxDel = function (pid, rid) {
+    var m = lcLoad(), rows = m[pid] || [];
+    var row = rows.filter(function (r) { return r.id === rid; })[0];
+    if (row && filled(row) && !confirm('Remove this row?')) return;
+    m[pid] = rows.filter(function (r) { return r.id !== rid; });
+    if (!m[pid].length) delete m[pid];
+    lcSaveAll(m);
+    window.renderPfLocations();
+  };
+
+  window.lcxSetCat = function (pid, rid, cat) {
+    if (!cat) return;
+    var m = lcLoad(), rows = m[pid] || [];
+    var row = rows.filter(function (r) { return r.id === rid; })[0];
+    if (!row) return;
+    row.cat = cat;
+    m[pid] = rows;
+    lcSaveAll(m);
+    OPEN[pid + '|' + cat] = true;
+    window.renderPfLocations();
+  };
+
+  // Replaces the original File locations view
+  window.renderPfLocations = function () {
+    var host = document.getElementById('portfolio-locations-view');
+    if (!host || host.style.display === 'none') return;
+    var items = loadPortfolio();
+    if (!items.length) {
+      host.innerHTML = '<div style="font-family:\'DM Mono\',monospace;font-size:13px;color:var(--text-hint);letter-spacing:0.05em;padding:3rem 0;text-align:center;">no projects yet \u2014 add one above</div>';
+      return;
+    }
+    var m = lcLoad();
+    var top = topText(items, m);
+    host.innerHTML = '<div id="lcx-top" class="lcx-top' + (top.ok ? ' ok' : '') + '">' + esc(top.text) + '</div>' +
+      ['focus', 'maintain', 'parked', 'unsorted'].map(function (tier) {
+        var projects = items.filter(function (p) { return pfTierOf(p) === tier; }).sort(pfSortByStage);
+        if (tier === 'unsorted' && !projects.length) return '';
+        var meta = PF_TIER_META[tier];
+        return '<div class="pf-tier"><div class="pf-tier-head"><span class="pf-tier-title">' + meta.label +
+          '</span><span class="pf-tier-count">' + projects.length + '</span></div>' +
+          (projects.length ? projects.map(function (p) {
+            var rows = m[p.id] || [];
+            var s = summarise(rows);
+            var loose = rows.filter(function (r) { return !catKey(r); });
+            return '<div class="wf-card"><div class="wf-head"><span class="wf-name">' + esc(p.name) + '</span>' +
+              '<span class="lcx-gap' + (gapOk(s) ? ' ok' : '') + '" data-lcx-gap="' + p.id + '">' + esc(gapText(s)) + '</span></div>' +
+              unsortedHtml(p.id, loose, s) +
+              CATS.map(function (c) {
+                return sectionHtml(p.id, c, rows.filter(function (r) { return catKey(r) === c.key; }));
+              }).join('') +
+              '</div>';
+          }).join('') : '<div class="pf-tier-empty">Nothing here.</div>') +
+          '</div>';
+      }).join('');
+  };
+
+  // If File locations is already on screen, redraw it with the new layout
+  var host = document.getElementById('portfolio-locations-view');
+  if (host && host.style.display !== 'none') window.renderPfLocations();
+})();
+</script>
 </body>
 </html>
