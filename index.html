@@ -10886,5 +10886,174 @@ const EngineRoom = (function () {
   add();
 })();
 </script>
+  <style id="mc-process-css">
+.lcx-proc { padding: 0 2px 18px; }
+.lcx-proc-row { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.lcx-proc-left { flex: 0 0 240px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.lcx-proc-label {
+  flex: 0 0 240px; font-family: var(--sans); font-size: 13px; color: var(--text);
+  line-height: 1.5; padding-top: 6px;
+}
+.lcx-proc-label span { display: block; font-size: 12px; color: var(--text-hint); }
+.lcx-proc-left input { width: 100%; }
+.lcx-proc-row textarea {
+  flex: 1 1 320px; width: auto; min-width: 0; min-height: 72px;
+  resize: vertical; font-family: var(--sans); line-height: 1.5;
+}
+.lcx-proc-remove {
+  background: none; border: none; cursor: pointer; padding: 2px 0;
+  font-family: var(--sans); font-size: 12px; color: var(--text-hint);
+}
+.lcx-proc-remove:hover { color: var(--text); }
+.lcx-proc-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lcx-proc-count { font-family: var(--mono); font-size: 11px; color: var(--text-hint); }
+.lcx-proc-add:disabled { opacity: 0.5; cursor: not-allowed; }
+</style>
+
+<script id="mc-process-js">
+(function () {
+  // Adds a "File Creation Process" box, plus up to 7 more boxes for different types of files,
+  // underneath the Storage guidelines box on the File locations page.
+  // Paste this block AFTER the storage guidelines block.
+  var KEY = 'mc_pf_creation_process';
+  var MAX_TYPES = 7;
+
+  function newId() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  function load() {
+    try {
+      var o = JSON.parse(localStorage.getItem(KEY));
+      if (o && typeof o === 'object') {
+        var types = Array.isArray(o.types) ? o.types : [];
+        return {
+          main: String(o.main || ''),
+          types: types.filter(function (t) { return t && typeof t === 'object'; })
+            .slice(0, MAX_TYPES)
+            .map(function (t) { return { id: String(t.id || newId()), name: String(t.name || ''), text: String(t.text || '') }; })
+        };
+      }
+    } catch (e) {}
+    return { main: '', types: [] };
+  }
+  function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function add() {
+    var host = document.getElementById('portfolio-locations-view');
+    if (!host || host.querySelector('#lcx-process')) return;
+    var data = load();
+
+    var wrap = el('div', 'lcx-proc');
+    wrap.id = 'lcx-process';
+
+    // ---- the main box ----
+    var mainRow = el('div', 'lcx-proc-row');
+    var label = el('label', 'lcx-proc-label');
+    label.setAttribute('for', 'lcx-process-main');
+    label.appendChild(document.createTextNode('File Creation Process '));
+    label.appendChild(el('span', null,
+      'please list the specific steps of your file creation process, including: ' +
+      'Storing Ideas -> File Construction -> File Refinement -> File Assessment -> File Edit -> File Activation'));
+    var main = el('textarea', 'bs-in');
+    main.id = 'lcx-process-main';
+    main.rows = 4;
+    main.placeholder = 'e.g. Storing Ideas: where ideas are captured\nFile Construction: how a file is first built';
+    main.value = data.main;
+    main.addEventListener('input', function () { data.main = main.value; save(data); });
+    mainRow.appendChild(label);
+    mainRow.appendChild(main);
+    wrap.appendChild(mainRow);
+
+    // ---- up to 7 extra boxes, one per type of file ----
+    var extras = el('div');
+    var foot = el('div', 'lcx-proc-foot');
+    var addBtn = el('button', 'lc-add lcx-proc-add', '+ Add a file type');
+    addBtn.type = 'button';
+    var count = el('span', 'lcx-proc-count');
+    foot.appendChild(addBtn);
+    foot.appendChild(count);
+
+    function refreshFoot() {
+      var n = data.types.length;
+      count.textContent = n + ' of ' + MAX_TYPES + ' file types added';
+      addBtn.disabled = n >= MAX_TYPES;
+      addBtn.title = n >= MAX_TYPES ? 'You have added the maximum of ' + MAX_TYPES : '';
+    }
+
+    function renderExtras(focusId) {
+      while (extras.firstChild) extras.removeChild(extras.firstChild);
+      data.types.forEach(function (t, i) {
+        var row = el('div', 'lcx-proc-row');
+        row.setAttribute('data-id', t.id);
+
+        var left = el('div', 'lcx-proc-left');
+        var name = el('input', 'bs-in');
+        name.type = 'text';
+        name.placeholder = 'Type of file (e.g. Proposals)';
+        name.setAttribute('aria-label', 'Type of file ' + (i + 1));
+        name.value = t.name;
+        name.addEventListener('input', function () { t.name = name.value; save(data); });
+        var remove = el('button', 'lcx-proc-remove', 'Remove');
+        remove.type = 'button';
+        remove.addEventListener('click', function () {
+          if ((t.name.trim() || t.text.trim()) && !confirm('Remove this file type and its steps?')) return;
+          data.types = data.types.filter(function (x) { return x.id !== t.id; });
+          save(data);
+          renderExtras();
+        });
+        left.appendChild(name);
+        left.appendChild(remove);
+
+        var box = el('textarea', 'bs-in');
+        box.rows = 3;
+        box.placeholder = 'The steps for creating this type of file';
+        box.setAttribute('aria-label', 'Creation steps for type of file ' + (i + 1));
+        box.value = t.text;
+        box.addEventListener('input', function () { t.text = box.value; save(data); });
+
+        row.appendChild(left);
+        row.appendChild(box);
+        extras.appendChild(row);
+        if (focusId === t.id) setTimeout(function () { name.focus(); }, 0);
+      });
+      refreshFoot();
+    }
+
+    addBtn.addEventListener('click', function () {
+      if (data.types.length >= MAX_TYPES) return;
+      var t = { id: newId(), name: '', text: '' };
+      data.types.push(t);
+      save(data);
+      renderExtras(t.id);
+    });
+
+    wrap.appendChild(extras);
+    wrap.appendChild(foot);
+    renderExtras();
+
+    // Directly under the Storage guidelines box; otherwise just above the first tier
+    var guide = host.querySelector('#lcx-guide');
+    var firstTier = host.querySelector('.pf-tier');
+    if (guide && guide.parentNode === host) host.insertBefore(wrap, guide.nextSibling);
+    else if (firstTier) host.insertBefore(wrap, firstTier);
+    else host.insertBefore(wrap, host.firstChild);
+  }
+
+  var original = window.renderPfLocations;
+  if (typeof original !== 'function') return;
+  window.renderPfLocations = function () {
+    var result = original.apply(this, arguments);
+    add();
+    return result;
+  };
+  add();
+})();
+</script>
 </body>
 </html>
