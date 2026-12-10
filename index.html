@@ -9885,7 +9885,7 @@ const EngineRoom = (function () {
   })();
 })();
 </script>
-  <style id="mc-map-css">
+<style id="mc-map-css">
 .mc-map-btn:focus-visible,
 .mc-map-card button:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
 
@@ -10205,6 +10205,195 @@ const EngineRoom = (function () {
     startEdit(c, els[c.id]._name);
   }
 
+  /* ---------- sharing: text outline, email and picture ---------- */
+  var flashTimer = 0;
+  function flash(msg) {
+    hint.textContent = msg;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { if (!linkMode) hint.textContent = DEFAULT_HINT; }, 4000);
+  }
+
+  function outline() {
+    if (!state.cards.length) return '';
+    var byId = {}, supports = {}, supportedBy = {};
+    state.cards.forEach(function (c) { byId[c.id] = c; supports[c.id] = []; supportedBy[c.id] = []; });
+    state.links.forEach(function (l) {
+      if (byId[l.from] && byId[l.to]) { supports[l.from].push(l.to); supportedBy[l.to].push(l.from); }
+    });
+    function names(ids) {
+      return ids.length ? ids.map(function (id) { return byId[id].name; }).join(', ') : 'none';
+    }
+    function block(c) {
+      return '- ' + c.name + '\n    Supports: ' + names(supports[c.id]) +
+             '\n    Supported by: ' + names(supportedBy[c.id]);
+    }
+    var date = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    var shared = state.cards.filter(function (c) { return c.type === 'shared'; });
+    var biz = state.cards.filter(function (c) { return c.type !== 'shared'; });
+    var out = ['Ecosystem map, ' + date, ''];
+    if (shared.length) { out.push('Shared services'); shared.forEach(function (c) { out.push(block(c)); }); out.push(''); }
+    if (biz.length) { out.push('Businesses'); biz.forEach(function (c) { out.push(block(c)); }); out.push(''); }
+    var loose = state.cards.filter(function (c) { return !supports[c.id].length && !supportedBy[c.id].length; });
+    if (loose.length) out.push('Not yet linked to anything: ' + loose.map(function (c) { return c.name; }).join(', '));
+    return out.join('\n').trim();
+  }
+
+  function copyToClipboard(text, done) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    } else { fallback(); }
+  }
+
+  function copySummary() {
+    var text = outline();
+    if (!text) { flash('The map is empty, so there is nothing to copy.'); return; }
+    copyToClipboard(text, function (ok) {
+      flash(ok ? 'Copied. You can paste it into an email or document.'
+               : 'Sorry, the browser would not let me copy. Try Email summary instead.');
+    });
+  }
+
+  function emailSummary() {
+    var text = outline();
+    if (!text) { flash('The map is empty, so there is nothing to email.'); return; }
+    var subject = encodeURIComponent('Ecosystem map');
+    var body = encodeURIComponent(text.replace(/\n/g, '\r\n'));
+    if (body.length > 1800) {
+      // Some email apps cut off long links, so copy the text and let the person paste it
+      copyToClipboard(text, function (ok) {
+        flash(ok ? 'The summary is long, so it has been copied. Paste it into the email that opens.'
+                 : 'The summary is too long to send this way. Use Copy as text.');
+        if (ok) window.location.href = 'mailto:?subject=' + subject;
+      });
+      return;
+    }
+    window.location.href = 'mailto:?subject=' + subject + '&body=' + body;
+  }
+
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  }
+
+  function wrapText(g, text, maxW) {
+    var words = text.split(' '), lines = [], line = '';
+    words.forEach(function (w) {
+      var t = line ? line + ' ' + w : w;
+      if (g.measureText(t).width > maxW && line) { lines.push(line); line = w; } else { line = t; }
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function savePicture() {
+    if (!state.cards.length) { flash('The map is empty, so there is nothing to save.'); return; }
+    var nameEl = document.querySelector('.mc-map-name');
+    var font = (nameEl && getComputedStyle(nameEl).fontFamily) || 'sans-serif';
+    // Size each box to fit its own name, so long names never spill out
+    var mg = document.createElement('canvas').getContext('2d');
+    mg.font = '600 14px ' + font;
+    var items = state.cards.map(function (c) {
+      var e = els[c.id];
+      var w = e ? e.offsetWidth : CARD_W;
+      var lines = wrapText(mg, c.name, w - 20).length;
+      return { c: c, w: w, h: Math.max(e ? e.offsetHeight : 60, 40 + (lines - 1) * 18 + 14) };
+    });
+    var size = {};
+    items.forEach(function (it) { size[it.c.id] = it; });
+    var minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
+    items.forEach(function (it) {
+      minX = Math.min(minX, it.c.x); minY = Math.min(minY, it.c.y);
+      maxX = Math.max(maxX, it.c.x + it.w); maxY = Math.max(maxY, it.c.y + it.h);
+    });
+    var pad = 40, topPad = 60, bottomPad = 56, scale = 2;
+    var W = Math.ceil(Math.max(maxX - minX + pad * 2, 420));
+    var H = Math.ceil(maxY - minY + topPad + bottomPad);
+    var cv = document.createElement('canvas');
+    cv.width = W * scale; cv.height = H * scale;
+    var g = cv.getContext('2d');
+    g.scale(scale, scale);
+
+    // White background, so the picture works in emails and documents
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#1a1a1a'; g.textBaseline = 'alphabetic';
+    g.font = '600 16px ' + font;
+    g.fillText('Ecosystem map', pad, 32);
+    g.fillStyle = '#666666'; g.font = '12px ' + font;
+    g.fillText(new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }), pad, 50);
+
+    var ox = pad - minX, oy = topPad - minY;
+    var BIZ = { stroke: '#1D9E75', fill: 'rgba(29,158,117,0.14)' };
+    var SHR = { stroke: '#7F77DD', fill: 'rgba(127,119,221,0.14)' };
+
+    // Arrows first, so cards sit on top
+    state.links.forEach(function (l) {
+      var a = size[l.from], b = size[l.to];
+      if (!a || !b) return;
+      var ax = a.c.x + a.w / 2, ay = a.c.y + a.h / 2, bx = b.c.x + b.w / 2, by = b.c.y + b.h / 2;
+      var p1 = clip(ax, ay, a.w / 2 + 4, a.h / 2 + 4, bx, by);
+      var p2 = clip(bx, by, b.w / 2 + 6, b.h / 2 + 6, ax, ay);
+      var col = a.c.type === 'shared' ? SHR.stroke : BIZ.stroke;
+      var x1 = p1[0] + ox, y1 = p1[1] + oy, x2 = p2[0] + ox, y2 = p2[1] + oy;
+      var ang = Math.atan2(y2 - y1, x2 - x1), L = 10;
+      g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(x1, y1);
+      g.lineTo(x2 - 6 * Math.cos(ang), y2 - 6 * Math.sin(ang)); g.stroke();
+      g.beginPath(); g.moveTo(x2, y2);
+      g.lineTo(x2 - L * Math.cos(ang - 0.4), y2 - L * Math.sin(ang - 0.4));
+      g.lineTo(x2 - L * Math.cos(ang + 0.4), y2 - L * Math.sin(ang + 0.4));
+      g.closePath(); g.fill();
+    });
+
+    // Cards
+    items.forEach(function (it) {
+      var c = it.c, pal = c.type === 'shared' ? SHR : BIZ;
+      var x = c.x + ox, y = c.y + oy;
+      roundRect(g, x, y, it.w, it.h, 6);
+      g.fillStyle = pal.fill; g.fill();
+      g.strokeStyle = pal.stroke; g.lineWidth = 1; g.stroke();
+      g.fillStyle = '#666666'; g.font = '11px ' + font;
+      g.fillText(c.type === 'shared' ? 'Shared service' : 'Business', x + 10, y + 19);
+      g.fillStyle = '#1a1a1a'; g.font = '600 14px ' + font;
+      wrapText(g, c.name, it.w - 20).forEach(function (ln, i) { g.fillText(ln, x + 10, y + 40 + i * 18); });
+    });
+
+    // Key
+    var ky = H - 22;
+    g.font = '12px ' + font;
+    [[BIZ, 'Business'], [SHR, 'Shared service']].forEach(function (k, i) {
+      var kx = pad + i * 130;
+      roundRect(g, kx, ky - 10, 14, 14, 3);
+      g.fillStyle = k[0].fill; g.fill(); g.strokeStyle = k[0].stroke; g.stroke();
+      g.fillStyle = '#444444'; g.fillText(k[1], kx + 22, ky + 1);
+    });
+    g.fillStyle = '#888888';
+    g.fillText('Arrow: supports', pad + 270, ky + 1);
+
+    var d = new Date();
+    var stamp = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    cv.toBlob(function (blob) {
+      if (!blob) { flash('Sorry, the picture could not be made.'); return; }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = 'ecosystem-map-' + stamp + '.png';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      flash('Picture saved to your downloads.');
+    }, 'image/png');
+  }
+
   /* ---------- overlay ---------- */
   function build() {
     overlay = el('div', 'mc-map-overlay');
@@ -10224,6 +10413,9 @@ const EngineRoom = (function () {
     btn('+ Shared service', function () { addCard('shared'); });
     linkBtn = btn('Link cards', function () { setLinkMode(!linkMode); });
     top.appendChild(el('span', 'mc-map-spacer'));
+    btn('Email summary', emailSummary);
+    btn('Copy as text', copySummary);
+    btn('Save as picture', savePicture);
     btn('Reset', function () {
       if (!confirm('Clear the whole map and go back to the example?')) return;
       state = seed(); save(); setLinkMode(false); render();
@@ -10232,6 +10424,7 @@ const EngineRoom = (function () {
     overlay._close = close;
 
     hint = el('div', 'mc-map-hint', DEFAULT_HINT);
+    hint.setAttribute('aria-live', 'polite');
 
     scrollEl = el('div', 'mc-map-scroll');
     surface = el('div', 'mc-map-surface');
