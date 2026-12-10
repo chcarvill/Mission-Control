@@ -10821,5 +10821,70 @@ const EngineRoom = (function () {
   add();
 })();
 </script>
+  <style id="mc-guidelines-css">
+.lcx-guide { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; padding: 0 2px 18px; }
+.lcx-guide-label {
+  flex: 0 0 240px; font-family: var(--sans); font-size: 13px; color: var(--text);
+  line-height: 1.5; padding-top: 6px;
+}
+.lcx-guide-label span { display: block; font-size: 12px; color: var(--text-hint); }
+.lcx-guide textarea {
+  flex: 1 1 320px; width: auto; min-width: 0; min-height: 72px;
+  resize: vertical; font-family: var(--sans); line-height: 1.5;
+}
+</style>
+
+<script id="mc-guidelines-js">
+(function () {
+  // Adds a "Storage guidelines" box above the tables on the File locations page.
+  // Paste this block AFTER the file types block (and after the click-me block, if you have it).
+  var KEY = 'mc_pf_storage_guidelines';
+
+  function load() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function save(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
+
+  function add() {
+    var host = document.getElementById('portfolio-locations-view');
+    if (!host || host.querySelector('#lcx-guide')) return;
+
+    var wrap = document.createElement('div');
+    wrap.id = 'lcx-guide';
+    wrap.className = 'lcx-guide';
+
+    var label = document.createElement('label');
+    label.className = 'lcx-guide-label';
+    label.setAttribute('for', 'lcx-guide-text');
+    label.appendChild(document.createTextNode('Storage guidelines '));
+    var sub = document.createElement('span');
+    sub.textContent = '(what are your general storage protocols?)';
+    label.appendChild(sub);
+
+    var box = document.createElement('textarea');
+    box.id = 'lcx-guide-text';
+    box.className = 'bs-in';
+    box.rows = 3;
+    box.placeholder = 'e.g. where files are kept, how they are named, how often you tidy up';
+    box.value = load();
+    box.addEventListener('input', function () { save(box.value); });
+
+    wrap.appendChild(label);
+    wrap.appendChild(box);
+
+    // Just above the first tier ("Focus ON"); if there is no tier yet, at the top of the page
+    var firstTier = host.querySelector('.pf-tier');
+    if (firstTier) host.insertBefore(wrap, firstTier);
+    else host.insertBefore(wrap, host.firstChild);
+  }
+
+  var original = window.renderPfLocations;
+  if (typeof original !== 'function') return;
+  window.renderPfLocations = function () {
+    var result = original.apply(this, arguments);
+    add();
+    return result;
+  };
+  add();
+})();
+</script>
 </body>
 </html>
