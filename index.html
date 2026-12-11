@@ -11055,5 +11055,273 @@ const EngineRoom = (function () {
   add();
 })();
 </script>
+ <style id="mc-projects-css">
+.pjx-box {
+  margin-top: 12px; padding-top: 12px; border-top: 0.5px solid var(--border);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.pjx-label {
+  display: block; font-family: var(--mono); font-size: 11px; line-height: 1.4;
+  color: var(--text-secondary); margin-bottom: 4px;
+}
+.pjx-box textarea {
+  width: 100%; box-sizing: border-box; min-height: 54px; resize: vertical;
+  font-family: var(--mono); font-size: 12px; line-height: 1.5;
+}
+</style>
+
+<script id="mc-projects-js">
+(function () {
+  // 1. Renames "Week's Projects" to "Current Projects" everywhere it is shown.
+  // 2. Adds two text boxes to every project card on that tab.
+  // Paste this block just above </body>, after your other blocks.
+  var OLD_NAME = "Week's Projects", NEW_NAME = 'Current Projects';
+  var FIND = /Week(?:'|\u2019)s Projects/;
+  var FIND_ALL = /Week(?:'|\u2019)s Projects/g;
+
+  function swapName(s) { return s.replace(FIND_ALL, NEW_NAME); }
+
+  function renameTextIn(root) {
+    if (!root) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var hits = [], n;
+    while ((n = walker.nextNode())) { if (FIND.test(n.nodeValue)) hits.push(n); }
+    hits.forEach(function (t) { t.nodeValue = swapName(t.nodeValue); });
+  }
+
+  function renameFixedPlaces() {
+    var tab = document.getElementById('mtab-projects');
+    if (tab && FIND.test(tab.textContent)) tab.textContent = NEW_NAME;
+    renameTextIn(document.getElementById('compendium-panel'));
+    var exp = document.getElementById('btn-export-week');
+    if (exp) {
+      renameTextIn(exp);
+      // If the app rewrites this button's text later, rename it again
+      new MutationObserver(function () { if (FIND.test(exp.textContent)) renameTextIn(exp); })
+        .observe(exp, { childList: true, characterData: true, subtree: true });
+    }
+  }
+
+  // The menu under the group buttons is built after the page loads, so wait for it
+  function renameMenu() {
+    var items = document.querySelectorAll('.mc-navwrap .mc-item');
+    if (!items.length) return false;
+    Array.prototype.forEach.call(items, function (b) {
+      if (FIND.test(b.textContent)) b.textContent = swapName(b.textContent);
+    });
+    return true;
+  }
+
+  // ---- the two boxes on each project card ----
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  var FIELDS = [
+    { key: 'workingOn', label: 'What are you specifically working on in this project?', rows: 2, hint: '' },
+    { key: 'nextSteps', label: 'What specific 2-3 steps will you be working on next?', rows: 3, hint: '1.\n2.\n3.' }
+  ];
+
+  function makeBox(p) {
+    var box = el('div', 'pjx-box');
+    FIELDS.forEach(function (f) {
+      var wrap = el('div');
+      var id = 'pjx-' + p.id + '-' + f.key;
+      var label = el('label', 'pjx-label', f.label);
+      label.setAttribute('for', id);
+      var ta = el('textarea', 'bs-in');
+      ta.id = id;
+      ta.rows = f.rows;
+      if (f.hint) ta.placeholder = f.hint;
+      ta.value = p[f.key] || '';
+      ta.addEventListener('input', function () {
+        var all = loadProjects();
+        var mine = all.filter(function (x) { return x.id === p.id; })[0];
+        if (mine) { mine[f.key] = ta.value; saveProjects(all); }
+      });
+      wrap.appendChild(label);
+      wrap.appendChild(ta);
+      box.appendChild(wrap);
+    });
+    return box;
+  }
+
+  function decorate() {
+    var list = document.getElementById('projects-list');
+    if (!list || typeof loadProjects !== 'function' || typeof saveProjects !== 'function') return;
+    var projects = loadProjects();
+    var cards = Array.prototype.filter.call(list.children, function (c) { return c.nodeType === 1; });
+    if (cards.length !== projects.length) return;            // never guess which card is which
+    cards.forEach(function (card, i) {
+      var p = projects[i];
+      if (card.querySelector('.pjx-box')) return;
+      if (card.innerHTML.indexOf('openProjectModal(' + p.id + ')') === -1) return;   // card/project mismatch
+      card.appendChild(makeBox(p));
+    });
+  }
+
+  var original = window.renderProjects;
+  if (typeof original === 'function') {
+    window.renderProjects = function () {
+      var result = original.apply(this, arguments);
+      decorate();
+      return result;
+    };
+    decorate();
+  }
+
+  function start() {
+    renameFixedPlaces();
+    var tries = 0;
+    (function wait() { if (renameMenu() || ++tries > 40) return; setTimeout(wait, 250); })();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+  <script id="mc-focusboxes-js">
+(function () {
+  // Adds the same two boxes to the "Next actions · from Portfolio" list at the top of
+  // Current Projects (the Focus ON and Maintain endeavours).
+  // Paste this block AFTER the Current Projects block, which supplies the box styling.
+  var KEY = 'mc_pf_focus_notes';
+  var FIELDS = [
+    { key: 'workingOn', label: 'What are you specifically working on in this project?', rows: 2, hint: '' },
+    { key: 'nextSteps', label: 'What specific 2-3 steps will you be working on next?', rows: 3, hint: '1.\n2.\n3.' }
+  ];
+
+  function load() {
+    try {
+      var o = JSON.parse(localStorage.getItem(KEY));
+      return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    } catch (e) { return {}; }
+  }
+  function save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function makeBox(id) {
+    var box = el('div', 'pjx-box');
+    var saved = load()[id] || {};
+    FIELDS.forEach(function (f) {
+      var wrap = el('div');
+      var domId = 'pjx-na-' + id + '-' + f.key;
+      var label = el('label', 'pjx-label', f.label);
+      label.setAttribute('for', domId);
+      var ta = el('textarea', 'bs-in');
+      ta.id = domId;
+      ta.rows = f.rows;
+      if (f.hint) ta.placeholder = f.hint;
+      ta.value = saved[f.key] || '';
+      ta.addEventListener('input', function () {
+        var all = load();
+        if (!all[id]) all[id] = {};
+        all[id][f.key] = ta.value;
+        save(all);
+      });
+      wrap.appendChild(label);
+      wrap.appendChild(ta);
+      box.appendChild(wrap);
+    });
+    return box;
+  }
+
+  function decorate() {
+    var host = document.getElementById('projects-next-actions');
+    if (!host) return;
+    Array.prototype.forEach.call(host.querySelectorAll('.pf-na-card'), function (card) {
+      if (card.querySelector('.pjx-box')) return;
+      var marker = card.querySelector('[data-pf-id]');       // each card carries its endeavour's id
+      if (!marker) return;
+      card.appendChild(makeBox(marker.getAttribute('data-pf-id')));
+    });
+  }
+
+  var original = window.renderProjectNextActions;
+  if (typeof original !== 'function') return;
+  window.renderProjectNextActions = function () {
+    var result = original.apply(this, arguments);
+    decorate();
+    return result;
+  };
+  decorate();
+})();
+</script>
+  <script id="mc-rename-js">
+(function () {
+  // Shows the word "project" wherever the app showed "endeavour".
+  // Only labels, headings, buttons, hints and the Compendium are changed.
+  // Names and notes you have typed yourself are never touched, and nothing saved is changed.
+  // Paste this block just above </body>, after your other blocks.
+
+  // Text inside these is treated as the app's own wording
+  var ZONES = 'th, button, label, summary, .bs-label, .modal-sub, .section-sub, .pf-tier-empty, #compendium-panel';
+  var SKIP_TAGS = { TEXTAREA: 1, OPTION: 1, SELECT: 1, INPUT: 1, SCRIPT: 1, STYLE: 1 };
+  var HAS_WORD = /endeavour/i;
+
+  function swap(s) {
+    return s
+      .replace(/\b([Aa])n (?=[Ee]ndeavours?\b)/g, '$1 ')        // "an endeavour" -> "a project"
+      .replace(/\bEndeavours\b/g, 'Projects')
+      .replace(/\bendeavours\b/g, 'projects')
+      .replace(/\bEndeavour\b/g, 'Project')
+      .replace(/\bendeavour\b/g, 'project');
+  }
+
+  function fixTextIn(zone) {
+    var walker = document.createTreeWalker(zone, NodeFilter.SHOW_TEXT, null);
+    var hits = [], n;
+    while ((n = walker.nextNode())) {
+      var p = n.parentNode;
+      if (!p || SKIP_TAGS[p.tagName]) continue;
+      if (p.closest && p.closest('textarea, option, select')) continue;
+      if (HAS_WORD.test(n.nodeValue)) hits.push(n);
+    }
+    hits.forEach(function (t) { t.nodeValue = swap(t.nodeValue); });
+  }
+
+  function fixIn(root) {
+    if (!root || root.nodeType !== 1) return;
+    var zones = Array.prototype.slice.call(root.querySelectorAll(ZONES));
+    if (root.matches && root.matches(ZONES)) zones.push(root);
+    // A zone nested inside another would be done twice, which is harmless
+    zones.forEach(fixTextIn);
+    // Placeholders and the small column labels shown on phones
+    var attrEls = Array.prototype.slice.call(root.querySelectorAll('[placeholder],[data-l]'));
+    if (root.hasAttribute && (root.hasAttribute('placeholder') || root.hasAttribute('data-l'))) attrEls.push(root);
+    attrEls.forEach(function (e) {
+      ['placeholder', 'data-l'].forEach(function (a) {
+        var v = e.getAttribute(a);
+        if (v && HAS_WORD.test(v)) e.setAttribute(a, swap(v));
+      });
+    });
+  }
+
+  function start() {
+    fixIn(document.body);
+    // The app redraws lists as you use it, so fix new content as it appears
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        Array.prototype.forEach.call(m.addedNodes, function (node) {
+          if (node.nodeType === 1) fixIn(node);
+          else if (node.nodeType === 3 && node.parentNode && node.parentNode.closest &&
+                   node.parentNode.closest(ZONES) && HAS_WORD.test(node.nodeValue) &&
+                   !SKIP_TAGS[node.parentNode.tagName]) node.nodeValue = swap(node.nodeValue);
+        });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
 </body>
 </html>
