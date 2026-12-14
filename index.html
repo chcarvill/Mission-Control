@@ -11323,5 +11323,27 @@ const EngineRoom = (function () {
   else start();
 })();
 </script>
+  <style id="mc-omnis-edit-css">
+/* Makes the Edit layout button on the Omnis tab easy to spot */
+#omnis-panel #om-edit {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 18px;
+  border: 1px solid var(--active);
+  border-radius: 8px;
+  color: var(--active);
+  background: var(--active-bg);
+  letter-spacing: 0.02em;
+}
+#omnis-panel #om-edit::before { content: '\270E\00a0\00a0'; }
+#omnis-panel #om-edit:hover { background: var(--active); color: var(--bg); border-color: var(--active); }
+#omnis-panel #om-edit:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+
+/* While editing ("Done editing"), show it filled in so it is clear you are in edit mode */
+#omnis-panel #om-edit.on { background: var(--active); color: var(--bg); border-color: var(--active); }
+#omnis-panel #om-edit.on::before { content: '\2713\00a0\00a0'; }
+#omnis-panel #om-edit.on:hover { filter: brightness(1.1); }
+</style>
 </body>
 </html>
