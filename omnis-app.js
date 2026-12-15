@@ -1,4 +1,3 @@
-
 /* Omnis: portfolio map for Mission Control.
    Projects, the spreadsheets inside them, links to those spreadsheets, and a
    diagram of how each spreadsheet's tabs feed one another.
@@ -12,6 +11,12 @@
   var TY = ["data", "auto", "ref", "note"];
   var TL = { data: "Enter data", auto: "Automatic", ref: "Reference", note: "Notes" };
   function T(id, name, type) { return { id: id, name: name, type: type }; }
+
+  // The master spreadsheet that ties every business together. It sits above the business cards.
+  var MASTER_ID = "omnis-master";
+  function masterSeed() {
+    return { id: MASTER_ID, name: "Omnis", color: "#a78bfa", files: [{ id: "omnis-master-file", name: "Omnis", url: "", loc: "", pl: "", tabs: [] }] };
+  }
 
   // Pipelines are plain text: one step per line, "Step | What happens | Where | Done when | Status".
   // A line starting with # is the title.
@@ -41,6 +46,7 @@
 
   function seed() {
     return {
+      master: masterSeed(),
       projects: [
         { id: "ec", name: "EduCobber lesson tracker", color: "#60a5fa", files: [{ id: "ecf", name: "EduCobber lesson tracker", url: "", pl: EC_PL, tabs: [
           T("ec-ov", "Overview", "auto"), T("ec-pi", "Pipelines", "ref"), T("ec-le", "Lessons", "data"), T("ec-dl", "Drafting Lessons", "note"),
@@ -57,6 +63,24 @@
   var S, edit = false, linking = false, pend = null, view = null, armed = null, dragId = null, openPl = {};
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
   if (!S || !Array.isArray(S.projects) || !Array.isArray(S.links)) { S = seed(); save(); }
+  // Layouts saved before the master card existed (or loaded from older text) get one added
+  function ensureMaster() {
+    var m = S.master, changed = false;
+    if (!m || typeof m !== "object") { S.master = masterSeed(); return true; }
+    if (m.id !== MASTER_ID) { m.id = MASTER_ID; changed = true; }
+    if (typeof m.name !== "string" || !m.name.trim()) { m.name = "Omnis"; changed = true; }
+    if (!/^#[0-9a-fA-F]{6}$/.test(m.color || "")) { m.color = "#a78bfa"; changed = true; }
+    if (!Array.isArray(m.files) || !m.files.length) { m.files = masterSeed().files; changed = true; }
+    m.files = m.files.slice(0, 1);                       // the master card holds one spreadsheet
+    var f = m.files[0];
+    if (typeof f.id !== "string" || !f.id) { f.id = "omnis-master-file"; changed = true; }
+    if (typeof f.name !== "string" || !f.name.trim()) { f.name = "Omnis"; changed = true; }
+    if (!Array.isArray(f.tabs)) { f.tabs = []; changed = true; }
+    if (f.pl === undefined) { f.pl = ""; changed = true; }
+    return changed;
+  }
+  if (ensureMaster()) save();
+  function ALL() { return [S.master].concat(S.projects); }
   (function () { // layouts saved before pipelines existed: add the starting pipelines once
     var sp = { ecf: EC_PL, cpf: CP_PL }, changed = false;
     S.projects.forEach(function (p) { (p.files || []).forEach(function (f) { if (f.pl === undefined) { f.pl = sp[f.id] || ""; changed = true; } }); });
@@ -149,6 +173,8 @@
     "#omnis-panel .om-empty{font-family:var(--sans);font-size:12.5px;color:var(--text-hint)}",
     "#omnis-panel .om-lines{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}",
     "#omnis-panel .om-lines line{stroke:var(--text-secondary);stroke-width:1.5;opacity:.55}",
+    "#omnis-panel .om-master{max-width:360px;margin:0 auto 34px}",
+    "#omnis-panel .om-lines path.om-ml{fill:none;stroke:var(--text-secondary);stroke-width:1.5;opacity:.55}",
     "#omnis-panel .om-lines.dim line{opacity:.08}",
     "#omnis-panel .om-lines.dim line.on{opacity:1;stroke:var(--text);stroke-width:2.2}",
     "#omnis-panel dialog{background:var(--surface);color:var(--text);border:.5px solid var(--border2);border-radius:var(--radius);width:min(560px,92vw);padding:1.1rem}",
@@ -199,8 +225,9 @@
   var ID = '<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.3 7l7.4 4M8.3 17l7.4-4"/></svg>';
 
   function find(k, id) {
-    for (var i = 0; i < S.projects.length; i++) {
-      var p = S.projects[i];
+    var all = ALL();
+    for (var i = 0; i < all.length; i++) {
+      var p = all[i];
       if (k === "p" && p.id === id) return p;
       for (var j = 0; j < p.files.length; j++) {
         var f = p.files[j];
@@ -249,10 +276,11 @@
   }
 
   function row(f, p) {
-    return '<li class="om-row" data-f="' + esc(f.id) + '"><span class="om-grip" title="Drag to another project">\u22ee\u22ee</span>' +
+    var isM = p.id === MASTER_ID;
+    return '<li class="om-row" data-f="' + esc(f.id) + '">' + (isM ? "" : '<span class="om-grip" title="Drag to another project">\u22ee\u22ee</span>') +
       '<span class="om-fn" data-e="f:' + esc(f.id) + '" contenteditable="' + ce() + '">' + esc(f.name) + '</span>' + openBtn(f) +
       '<button class="om-ib" data-act="open" data-p="' + esc(p.id) + '" title="See how the tabs connect" aria-label="Show details for ' + esc(f.name) + '">' + ID + '</button>' +
-      '<span class="om-ed"><button class="pf-iconbtn' + (armed === "f" + f.id ? " armed" : "") + '" data-act="delf" data-f="' + esc(f.id) + '">' + delLabel("f" + f.id) + '</button></span>' +
+      (isM ? "" : '<span class="om-ed"><button class="pf-iconbtn' + (armed === "f" + f.id ? " armed" : "") + '" data-act="delf" data-f="' + esc(f.id) + '">' + delLabel("f" + f.id) + '</button></span>') +
       locs(f) + plHtml(f) +
       '<input class="om-ed om-url" data-url="' + esc(f.id) + '" value="' + esc(f.url || "") + '" placeholder="Paste the spreadsheet link (https://\u2026)" aria-label="Link for ' + esc(f.name) + '">' +
       '<input class="om-ed om-url" data-loc="' + esc(f.id) + '" maxlength="300" value="' + esc(f.loc || "") + '" placeholder="Where it lives on your computer (a note only, not a link)" aria-label="Location note for ' + esc(f.name) + '">' +
@@ -260,13 +288,14 @@
       '<div class="om-ed om-helpline">Pipeline: one step per line as Step | What happens | Where | Done when | Status. A line starting with # is the title.</div></li>';
   }
   function card(p) {
+    var isM = p.id === MASTER_ID;
     return '<section class="om-card" data-p="' + esc(p.id) + '" style="--c:' + okc(p.color) + '"><div class="om-ph">' +
       (edit ? '<span class="om-nm" data-e="p:' + esc(p.id) + '" contenteditable="' + ce() + '">' + esc(p.name) + '</span>'
             : '<a class="om-nm" href="#" data-act="open" data-p="' + esc(p.id) + '">' + esc(p.name) + '</a>') +
       '<span class="om-ed"><input type="color" value="' + okc(p.color) + '" data-col="' + esc(p.id) + '" aria-label="Project colour">' +
-      '<button class="pf-iconbtn' + (armed === "p" + p.id ? " armed" : "") + '" data-act="delp" data-p="' + esc(p.id) + '">' + delLabel("p" + p.id) + '</button></span></div>' +
+      (isM ? "" : '<button class="pf-iconbtn' + (armed === "p" + p.id ? " armed" : "") + '" data-act="delp" data-p="' + esc(p.id) + '">' + delLabel("p" + p.id) + '</button>') + '</span></div>' +
       '<ul class="om-fl">' + (p.files.map(function (f) { return row(f, p); }).join("") || '<li class="om-empty">No spreadsheets yet.</li>') + '</ul>' +
-      '<div class="om-ed om-foot"><button class="pf-iconbtn" data-act="addf" data-p="' + esc(p.id) + '">Add spreadsheet</button></div></section>';
+      (isM ? "" : '<div class="om-ed om-foot"><button class="pf-iconbtn" data-act="addf" data-p="' + esc(p.id) + '">Add spreadsheet</button></div>') + '</section>';
   }
   function fileHtml(f) {
     return '<div class="om-file" data-f="' + esc(f.id) + '"><div class="om-fh"><span class="om-nm" data-e="f:' + esc(f.id) + '" contenteditable="' + ce() + '">' + esc(f.name) + '</span>' + openBtn(f) +
@@ -296,7 +325,8 @@
     $("om-reset").hidden = !(edit && !pr);
     $("om-key").hidden = !pr;
     V.innerHTML = pr ? detail(pr)
-      : (S.projects.length ? '<div class="om-grid">' + S.projects.map(card).join("") + '</div>'
+      : '<div class="om-master">' + card(S.master) + '</div>' +
+        (S.projects.length ? '<div class="om-grid">' + S.projects.map(card).join("") + '</div>'
                            : '<p class="om-empty">No projects yet. Choose Edit layout, then Add project.</p>');
     $("om-edit").textContent = edit ? "Done editing" : "Edit layout";
     $("om-edit").classList.toggle("on", edit);
@@ -312,6 +342,27 @@
     var s = Math.min(A.w / 2 / Math.abs(dx || 1e-9), A.h / 2 / Math.abs(dy || 1e-9));
     return [cx + dx * s, cy + dy * s];
   }
+  // Lines from the master card down to each business card. A line drops from the master to a bar
+  // above the grid, then runs down the gap beside each column and across into each card.
+  function drawMaster(sr) {
+    var mc = !view && V.querySelector(".om-master .om-card");
+    var cs = !view ? V.querySelectorAll(".om-grid > .om-card") : [];
+    if (!mc || !cs.length) return;
+    var mr = mc.getBoundingClientRect(), mx = mr.left + mr.width / 2 - sr.left, my = mr.bottom - sr.top;
+    var bus = my + 17, cols = {}, xs = [mx], d = "";
+    Array.prototype.forEach.call(cs, function (c) {
+      var r = c.getBoundingClientRect(), hh = c.querySelector(".om-ph");
+      var left = r.left - sr.left, sy = r.top - sr.top + (hh ? hh.offsetHeight / 2 : 24), tx = Math.round(left - 8);
+      cols[tx] = Math.max(cols[tx] || 0, sy);
+      d += "M" + tx + " " + sy + "H" + left;
+    });
+    Object.keys(cols).forEach(function (k) { xs.push(+k); d += "M" + k + " " + bus + "V" + cols[k]; });
+    d += "M" + mx + " " + my + "V" + bus + "M" + Math.min.apply(null, xs) + " " + bus + "H" + Math.max.apply(null, xs);
+    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", "om-ml");
+    L.appendChild(path);
+  }
   function draw() {
     if (P.offsetParent === null) return; // panel hidden: nothing to measure
     var stage = $("om-stage"), sr = stage.getBoundingClientRect(), R = {};
@@ -321,7 +372,8 @@
       var r = c.getBoundingClientRect();
       R[c.dataset.t] = { x: r.left - sr.left, y: r.top - sr.top, w: r.width, h: r.height };
     });
-    L.querySelectorAll("line").forEach(function (n) { n.remove(); });
+    L.querySelectorAll("line, path.om-ml").forEach(function (n) { n.remove(); });
+    drawMaster(sr);
     S.links.forEach(function (l) {
       var a = l[0], b = l[1];
       if (!R[a] || !R[b]) return;
@@ -336,7 +388,7 @@
   // ---------- state changes ----------
   function clean() {
     var ids = {};
-    S.projects.forEach(function (p) { p.files.forEach(function (f) { f.tabs.forEach(function (t) { ids[t.id] = 1; }); }); });
+    ALL().forEach(function (p) { p.files.forEach(function (f) { f.tabs.forEach(function (t) { ids[t.id] = 1; }); }); });
     S.links = S.links.filter(function (l) { return ids[l[0]] && ids[l[1]]; });
   }
   function done() { armed = null; clean(); save(); render(); }
@@ -356,7 +408,7 @@
       if (d.act === "addf") find("p", d.p).files.push({ id: uid(), name: "New spreadsheet", url: "", tabs: [] });
       else if (d.act === "addt") find("f", d.f).tabs.push(T(uid(), "New tab", "data"));
       else if (d.act === "ty") { var t = find("t", d.t); t.type = TY[(TY.indexOf(t.type) + 1) % TY.length]; }
-      else if (d.act === "delt") S.projects.forEach(function (p) { p.files.forEach(function (f) { f.tabs = f.tabs.filter(function (x) { return x.id !== d.t; }); }); });
+      else if (d.act === "delt") ALL().forEach(function (p) { p.files.forEach(function (f) { f.tabs = f.tabs.filter(function (x) { return x.id !== d.t; }); }); });
       else if (d.act === "delf") { if (!ask("f" + d.f)) return; S.projects.forEach(function (p) { p.files = p.files.filter(function (f) { return f.id !== d.f; }); }); }
       else if (d.act === "delp") { if (!ask("p" + d.p)) return; S.projects = S.projects.filter(function (p) { return p.id !== d.p; }); }
       return done();
@@ -441,6 +493,7 @@
     var pr = e.target.closest(".om-card");
     if (!pr || !dragId) return;
     e.preventDefault();
+    if (pr.dataset.p === MASTER_ID) { dragId = null; return; }
     var to = find("p", pr.dataset.p), mv = null;
     S.projects.forEach(function (p) {
       for (var i = 0; i < p.files.length; i++) if (p.files[i].id === dragId) { mv = p.files.splice(i, 1)[0]; break; }
@@ -456,7 +509,7 @@
     try {
       var v = JSON.parse($("om-json").value);
       if (!v || !Array.isArray(v.projects) || !Array.isArray(v.links)) throw 0;
-      S = v; done(); dlg.close();
+      S = v; ensureMaster(); done(); dlg.close();
     } catch (x) { $("om-msg").textContent = "That text is not a saved layout. Copy the whole block, including the first and last brace."; }
   };
 
@@ -467,4 +520,3 @@
   window.renderOmnis = render;
   render();
 })();
-
