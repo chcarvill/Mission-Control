@@ -11461,5 +11461,109 @@ const EngineRoom = (function () {
   })();
 })();
 </script>
+  <!-- ============================================================
+  OMNIS: LINK TO THE SKYLINE APP
+  A slim strip under the Omnis button row with one link to the Skyline app.
+  When you scroll past it, a slim copy docks to the top of the screen so the
+  link is always within reach on the Omnis tab. It is not part of the Omnis
+  layout, Email view or backups, and it changes nothing you have saved.
+  To change the address, edit SKYLINE_URL below.
+============================================================ -->
+<style id="mc-omnis-skyline-css">
+#omnis-panel .mc-sky-strip, #mc-sky-dock {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--surface2); border: 0.5px solid var(--border2);
+  border-left: 3px solid var(--planning);
+}
+#omnis-panel .mc-sky-strip { margin: 2px 0 12px; padding: 9px 14px; border-radius: var(--radius-sm); }
+#mc-sky-dock {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 85; display: none;
+  padding: 6px 2.5rem; border-radius: 0; border-left-width: 3px; box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+}
+#mc-sky-dock.on { display: flex; }
+.mc-sky-label {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-hint); flex-shrink: 0;
+}
+.mc-sky-text { font-family: var(--sans); font-size: 12px; color: var(--text-secondary); flex: 1; min-width: 0; }
+.mc-sky-link {
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; text-decoration: none;
+  color: var(--planning); border: 0.5px solid var(--planning); border-radius: 20px;
+  padding: 5px 14px; flex-shrink: 0; transition: background 0.15s, color 0.15s;
+}
+.mc-sky-link:hover, .mc-sky-link:focus-visible { background: var(--planning); color: var(--bg); outline: none; }
+@media (max-width: 600px) {
+  .mc-sky-text { display: none; }
+  #omnis-panel .mc-sky-strip { margin-bottom: 8px; padding: 7px 10px; }
+  #mc-sky-dock { padding: 6px 1rem; }
+  .mc-sky-link { margin-left: auto; }
+}
+</style>
+
+<script id="mc-omnis-skyline-js">
+(function () {
+  var SKYLINE_URL = 'https://chcarvill.github.io/Skyline-App/';
+  var LINK = '<a class="mc-sky-link" target="_blank" rel="noopener" href="' + SKYLINE_URL + '">Open Skyline app \u2197</a>';
+  var strip, dock;
+
+  function addStrip() {
+    var bar = document.querySelector('#omnis-panel .om-bar');
+    if (!bar) return false;
+    if (document.getElementById('mc-sky-strip')) return true;
+    strip = document.createElement('div');
+    strip.id = 'mc-sky-strip';
+    strip.className = 'mc-sky-strip';
+    strip.setAttribute('role', 'navigation');
+    strip.setAttribute('aria-label', 'Linked app');
+    strip.innerHTML = '<span class="mc-sky-label">Linked app</span><span class="mc-sky-text">Skyline view of all your projects</span>' + LINK;
+    bar.parentNode.insertBefore(strip, bar.nextSibling);
+    dock = document.createElement('div');
+    dock.id = 'mc-sky-dock';
+    dock.setAttribute('role', 'navigation');
+    dock.setAttribute('aria-label', 'Linked app (docked)');
+    dock.innerHTML = '<span class="mc-sky-label">Linked app</span><span class="mc-sky-text">Skyline view of all your projects</span>' + LINK;
+    document.body.appendChild(dock);
+    return true;
+  }
+
+  // Lowest edge of any header or menu bar that is currently stuck to the top of the screen
+  function stuckBottom() {
+    var b = 0;
+    ['.header', '.mc-navwrap'].forEach(function (sel) {
+      var el = document.querySelector(sel);
+      if (!el || getComputedStyle(el).position !== 'sticky') return;
+      var r = el.getBoundingClientRect();
+      if (r.top <= 1 && r.bottom > b) b = r.bottom;
+    });
+    return b;
+  }
+
+  var queued = false;
+  function update() {
+    queued = false;
+    if (!strip || !dock) return;
+    var panel = document.getElementById('omnis-panel');
+    var shown = panel && getComputedStyle(panel).display !== 'none';
+    var top = stuckBottom();
+    var out = strip.getBoundingClientRect().bottom <= top;
+    dock.style.top = top + 'px';
+    dock.classList.toggle('on', !!(shown && out));
+  }
+  function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+
+  var tries = 0;
+  (function wait() {
+    if (addStrip()) {
+      window.addEventListener('scroll', queue, { passive: true });
+      window.addEventListener('resize', queue);
+      document.addEventListener('click', function () { setTimeout(queue, 50); });
+      queue();
+      return;
+    }
+    if (++tries > 40) return;
+    setTimeout(wait, 250);
+  })();
+})();
+</script>
 </body>
 </html>
