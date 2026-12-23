@@ -11345,7 +11345,7 @@ const EngineRoom = (function () {
 #omnis-panel #om-edit.on::before { content: '\2713\00a0\00a0'; }
 #omnis-panel #om-edit.on:hover { filter: brightness(1.1); }
 </style>
-  <style id="mc-omnis-email-css">
+ <style id="mc-omnis-email-css">
 #omnis-panel #om-email { font-family: var(--sans); font-size: 13px; padding: 9px 16px; }
 </style>
 
@@ -11364,6 +11364,62 @@ const EngineRoom = (function () {
     } catch (e) { return null; }
   }
 
+  // The time plan and task types (saved by the tab under mc_workflow)
+  var CATS = [['desk', 'Desk'], ['direct', 'Direct Interaction'], ['legwork', 'Legwork'], ['macro', 'Macro-level']];
+  var START_TYPES = [
+    { name: 'Content design and creation', cat: 'desk', note: '' },
+    { name: 'Website formatting', cat: 'desk', note: '' },
+    { name: 'Creating marketing material', cat: 'desk', note: '' },
+    { name: 'Writing', cat: 'desk', note: 'books, lessons, greeting cards, coaching sessions' },
+    { name: 'Scouting', cat: 'legwork', note: 'filming locations, photo shots' },
+    { name: 'Conducting interviews', cat: 'direct', note: '' }
+  ];
+  function loadPlan() {
+    var w = null;
+    try { w = JSON.parse(localStorage.getItem('mc_workflow')); } catch (e) {}
+    if (!w || typeof w !== 'object') return { weekHours: 40, hours: {}, types: START_TYPES };
+    var wk = parseFloat(w.weekHours);
+    var types = Array.isArray(w.types) ? w.types.filter(function (t) { return t && typeof t === 'object'; }).map(function (t) {
+      return { name: String(t.name || '').trim(), cat: CATS.some(function (c) { return c[0] === t.cat; }) ? t.cat : 'desk', note: String(t.note || '').trim() };
+    }) : START_TYPES;
+    return { weekHours: wk > 0 && wk <= 168 ? wk : 40, hours: w.hours && typeof w.hours === 'object' ? w.hours : {}, types: types };
+  }
+  function nz(n) { return Math.round(n * 10) / 10; }
+
+  function planLines(S) {
+    var plan = loadPlan(), out = [];
+    out.push('TIME PLAN: HOURS PER WEEK', '='.repeat(50));
+    var colTot = {}, grand = 0;
+    CATS.forEach(function (c) { colTot[c[0]] = 0; });
+    var rows = [];
+    S.projects.forEach(function (p) {
+      var r = plan.hours[p.id] || {}, parts = [], total = 0;
+      CATS.forEach(function (c) {
+        var n = parseFloat(r[c[0]]);
+        if (n > 0) { parts.push(c[1] + ' ' + nz(n)); total += n; colTot[c[0]] += n; }
+      });
+      grand += total;
+      rows.push((p.name || '').trim() || '(untitled)', total ? '   ' + nz(total) + ' h: ' + parts.join(', ') : '   nothing planned yet');
+    });
+    if (!S.projects.length) out.push('(no businesses yet)', '');
+    else {
+      var diff = nz(plan.weekHours - grand);
+      out.push('Working week: ' + plan.weekHours + ' h. Planned: ' + nz(grand) + ' h. ' +
+        (diff >= 0 ? 'Unallocated: ' + diff + ' h.' : 'Over by ' + (-diff) + ' h.'), '');
+      out = out.concat(rows, '');
+      out.push('Totals: ' + CATS.map(function (c) { return c[1] + ' ' + nz(colTot[c[0]]); }).join(', '), '');
+    }
+    out.push('TASK TYPES', '-'.repeat(50));
+    CATS.forEach(function (c) {
+      out.push(c[1]);
+      var list = plan.types.filter(function (t) { return t.cat === c[0] && t.name; });
+      if (!list.length) out.push('   (none yet)');
+      list.forEach(function (t) { out.push('   - ' + t.name + (t.note ? ' (' + t.note + ')' : '')); });
+    });
+    out.push('');
+    return out;
+  }
+
   // Pipelines are written one step per line: Step | What happens | Where | Done when | Status
   // (a line starting with # is the title)
   function parsePl(t) {
@@ -11379,8 +11435,10 @@ const EngineRoom = (function () {
   }
 
   function buildText(S) {
-    var lines = ['OMNIS: PROJECTS AND SPREADSHEETS', '='.repeat(50),
+    var lines = ['WORKFLOW (OMNIS)', '='.repeat(50),
       new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), ''];
+    lines = lines.concat(planLines(S));
+    lines.push('SPREADSHEETS', '='.repeat(50), '');
 
     // The master spreadsheet (Omnis) comes first, then each project
     var all = (S.master && Array.isArray(S.master.files) ? [S.master] : []).concat(S.projects);
@@ -11442,13 +11500,13 @@ const EngineRoom = (function () {
     b.type = 'button';
     b.className = 'pf-iconbtn';
     b.id = 'om-email';
-    b.title = 'Opens your email app with your Omnis projects as text. Nothing is sent until you press send.';
+    b.title = 'Opens your email app with your time plan, task types and spreadsheets as text. Nothing is sent until you press send.';
     b.textContent = '\u2709 Email view';
     b.addEventListener('click', function () {
       var S = load();
       if (!S) { alert('There is nothing saved in Omnis yet.'); return; }
       if (typeof mcSendEmail !== 'function') { alert('Email is not available right now.'); return; }
-      mcSendEmail('Omnis (' + new Date().toLocaleDateString('en-AU') + ')', buildText(S));
+      mcSendEmail('Workflow (Omnis) ' + new Date().toLocaleDateString('en-AU'), buildText(S));
     });
     edit.parentNode.insertBefore(b, edit.nextSibling);
     return true;
