@@ -175,6 +175,39 @@
     "#omnis-panel .om-lines line{stroke:var(--text-secondary);stroke-width:1.5;opacity:.55}",
     "#omnis-panel .om-master{max-width:360px;margin:0 auto 34px}",
     "#omnis-panel .om-lines path.om-ml{fill:none;stroke:var(--text-secondary);stroke-width:1.5;opacity:.55}",
+    "#omnis-panel .om-plan{margin-bottom:22px}",
+    "#omnis-panel .om-sec{border:.5px solid var(--border);border-radius:var(--radius);background:var(--surface);margin-bottom:12px}",
+    "#omnis-panel .om-sec>summary{cursor:pointer;list-style:none;padding:12px 16px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--text-secondary);display:flex;align-items:center;gap:10px}",
+    "#omnis-panel .om-sec>summary::-webkit-details-marker{display:none}",
+    "#omnis-panel .om-sec>summary::before{content:'\\25B8';font-size:11px;color:var(--text-hint);transition:transform .15s}",
+    "#omnis-panel .om-sec[open]>summary::before{transform:rotate(90deg)}",
+    "#omnis-panel .om-sec>summary:focus-visible{outline:2px solid var(--text-hint);outline-offset:-2px}",
+    "#omnis-panel .om-sbody{padding:2px 16px 16px}",
+    "#omnis-panel .om-wkrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-family:var(--sans);font-size:13px;color:var(--text)}",
+    "#omnis-panel .om-sum{font-family:var(--mono);font-size:12px;color:#5cc9a0}",
+    "#omnis-panel .om-sum.over{color:#e5a94a}",
+    "#omnis-panel .om-tw{overflow-x:auto}",
+    "#omnis-panel .om-pt{border-collapse:collapse;width:100%;min-width:560px;font-family:var(--sans);font-size:13px}",
+    "#omnis-panel .om-pt th,#omnis-panel .om-pt td{padding:6px 8px;text-align:right;border-top:.5px solid var(--border)}",
+    "#omnis-panel .om-pt thead th{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--text-secondary);border-top:0;border-bottom:3px solid var(--c,var(--border2))}",
+    "#omnis-panel .om-pt th:first-child{text-align:left;font-weight:500;color:var(--text)}",
+    "#omnis-panel .om-pt .om-tot{font-family:var(--mono);color:var(--text-secondary)}",
+    "#omnis-panel .om-pt tfoot th,#omnis-panel .om-pt tfoot td{border-top:1px solid var(--border2);font-weight:600}",
+    "#omnis-panel .om-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}",
+    "#omnis-panel .om-num,#omnis-panel .om-ti,#omnis-panel .om-ts{box-sizing:border-box;padding:6px 8px;background:var(--surface2);border:.5px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-family:var(--sans);font-size:13px}",
+    "#omnis-panel .om-num{width:68px;text-align:right;font-family:var(--mono)}",
+    "#omnis-panel .om-ti,#omnis-panel .om-ts{width:100%}",
+    "#omnis-panel .om-num:focus-visible,#omnis-panel .om-ti:focus-visible,#omnis-panel .om-ts:focus-visible{outline:2px solid var(--active);outline-offset:1px}",
+    "#omnis-panel .om-help{font-family:var(--sans);font-size:12px;color:var(--text-hint);line-height:1.5;margin:0 0 12px}",
+    "#omnis-panel .om-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}",
+    "#omnis-panel .om-tc{border:.5px solid var(--border);border-top:3px solid var(--c);border-radius:var(--radius-sm);padding:12px;background:var(--surface2)}",
+    "#omnis-panel .om-tch{font-family:var(--sans);font-size:14px;font-weight:600;color:var(--text)}",
+    "#omnis-panel .om-tchint{font-family:var(--sans);font-size:12px;color:var(--text-hint);line-height:1.5;margin:2px 0 8px}",
+    "#omnis-panel .om-tr{display:grid;grid-template-columns:1fr 28px;gap:6px;padding:8px 0;border-top:.5px solid var(--border)}",
+    "#omnis-panel .om-tr .om-tnote,#omnis-panel .om-tr .om-ts{grid-column:1 / -1}",
+    "#omnis-panel .om-tx{background:none;border:none;cursor:pointer;color:var(--text-hint);font-size:18px;line-height:1}",
+    "#omnis-panel .om-tx:hover{color:var(--text)}",
+    "#omnis-panel .om-tnone{margin:0 0 8px}",
     "#omnis-panel .om-lines.dim line{opacity:.08}",
     "#omnis-panel .om-lines.dim line.on{opacity:1;stroke:var(--text);stroke-width:2.2}",
     "#omnis-panel dialog{background:var(--surface);color:var(--text);border:.5px solid var(--border2);border-radius:var(--radius);width:min(560px,92vw);padding:1.1rem}",
@@ -202,6 +235,7 @@
       '<p class="om-hint">Click a tab, then the tab it feeds. Click the same pair again to remove that line.</p>' +
       '<p class="om-toast" id="om-toast" role="status"></p>' +
       '<div class="om-key" id="om-key" hidden><span class="om-chip t-data">Enter data</span><span class="om-chip t-auto">Automatic</span><span class="om-chip t-ref">Reference</span><span class="om-chip t-note">Notes</span><span>An arrowhead means \u201cfeeds into\u201d. Hover a tab to trace its lines.</span></div>' +
+      '<div class="om-plan" id="om-plan"></div>' +
       '<div class="om-stage" id="om-stage"><div id="om-view"></div>' +
         '<svg class="om-lines" id="om-lines" aria-hidden="true"><defs><marker id="om-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" style="fill:#8b909a"/></marker></defs></svg>' +
       '</div>' +
@@ -220,6 +254,162 @@
   function okc(c) { return /^#[0-9a-fA-F]{6}$/.test(c) ? c : "#8b909a"; }
   function okurl(u) { return /^https:\/\//i.test(u || ""); }
   function ce() { return edit && !linking ? "true" : "false"; }
+
+  // ---------- workflow plan: hours per week for each business, and the task types ----------
+  // Saved under its own name (mc_workflow) so other tabs can read it later.
+  var WKEY = "mc_workflow";
+  var CATS = [
+    { k: "desk", n: "Desk", c: "#60a5fa", h: "Work done alone, at a screen or with paperwork." },
+    { k: "direct", n: "Direct Interaction", c: "#f59e0b", h: "Any exchange with another person: calls, meetings, one-to-one messages." },
+    { k: "legwork", n: "Legwork", c: "#2bce8c", h: "Physical, out-and-about activity." },
+    { k: "macro", n: "Macro-level", c: "#a78bfa", h: "Business planning, reviewing and deciding." }
+  ];
+  function wSeed() {
+    return { weekHours: 40, hours: {}, types: [
+      { id: "wt-content", name: "Content design and creation", cat: "desk", note: "" },
+      { id: "wt-web", name: "Website formatting", cat: "desk", note: "" },
+      { id: "wt-marketing", name: "Creating marketing material", cat: "desk", note: "" },
+      { id: "wt-writing", name: "Writing", cat: "desk", note: "books, lessons, greeting cards, coaching sessions" },
+      { id: "wt-scouting", name: "Scouting", cat: "legwork", note: "filming locations, photo shots" },
+      { id: "wt-interviews", name: "Conducting interviews", cat: "direct", note: "" }
+    ] };
+  }
+  function wLoad() {
+    var w = null;
+    try { w = JSON.parse(localStorage.getItem(WKEY)); } catch (e) {}
+    if (!w || typeof w !== "object") return wSeed();
+    var wk = parseFloat(w.weekHours);
+    var out = { weekHours: wk > 0 && wk <= 168 ? wk : 40, hours: {}, types: [] };
+    if (w.hours && typeof w.hours === "object") Object.keys(w.hours).forEach(function (pid) {
+      var row = w.hours[pid], clean = {};
+      if (row && typeof row === "object") CATS.forEach(function (c) { var n = parseFloat(row[c.k]); if (n > 0 && n <= 168) clean[c.k] = n; });
+      if (Object.keys(clean).length) out.hours[pid] = clean;
+    });
+    if (Array.isArray(w.types)) {
+      w.types.forEach(function (t) {
+        if (!t || typeof t !== "object") return;
+        var cat = CATS.some(function (c) { return c.k === t.cat; }) ? t.cat : "desk";   // an unknown kind of work falls back to Desk
+        out.types.push({ id: typeof t.id === "string" && t.id ? t.id : uid(), name: String(t.name || "").slice(0, 80), cat: cat, note: String(t.note || "").slice(0, 160) });
+      });
+    } else { out.types = wSeed().types; }
+    return out;
+  }
+  var W = wLoad();
+  function wSave() { try { localStorage.setItem(WKEY, JSON.stringify(W)); } catch (e) {} }
+
+  var planOpen = { plan: true, types: true };
+  function nz(n) { return Math.round(n * 10) / 10; }
+  function wRow(pid) { var r = W.hours[pid] || {}, t = 0; CATS.forEach(function (c) { t += r[c.k] || 0; }); return t; }
+  function wCol(k) { var t = 0; S.projects.forEach(function (p) { t += (W.hours[p.id] || {})[k] || 0; }); return t; }
+  function wGrand() { var t = 0; CATS.forEach(function (c) { t += wCol(c.k); }); return t; }
+  function wSummary() {
+    var g = nz(wGrand()), diff = nz(W.weekHours - g);
+    return diff >= 0 ? "Planned " + g + " h of " + W.weekHours + " h. Unallocated: " + diff + " h."
+                     : "Planned " + g + " h of " + W.weekHours + " h. Over by " + (-diff) + " h.";
+  }
+
+  function typeRow(t) {
+    return '<div class="om-tr">' +
+      '<input class="om-ti" type="text" maxlength="80" data-wtn="' + esc(t.id) + '" value="' + esc(t.name) + '" placeholder="Task type" aria-label="Task type name">' +
+      '<button type="button" class="om-tx" data-wtdel="' + esc(t.id) + '" aria-label="Remove ' + esc(t.name || "this task type") + '">\u00d7</button>' +
+      '<input class="om-ti om-tnote" type="text" maxlength="160" data-wtt="' + esc(t.id) + '" value="' + esc(t.note) + '" placeholder="Examples (optional)" aria-label="Examples for ' + esc(t.name || "this task type") + '">' +
+      '<select class="om-ts" data-wtc="' + esc(t.id) + '" aria-label="Kind of work">' +
+        CATS.map(function (c) { return '<option value="' + c.k + '"' + (c.k === t.cat ? " selected" : "") + '>' + esc(c.n) + '</option>'; }).join("") +
+      '</select></div>';
+  }
+
+  function renderPlan() {
+    var host = $("om-plan");
+    if (!host) return;
+    var table = S.projects.length
+      ? '<div class="om-tw"><table class="om-pt"><thead><tr><th scope="col">Business</th>' +
+          CATS.map(function (c) { return '<th scope="col" style="--c:' + c.c + '">' + esc(c.n) + '</th>'; }).join("") + '<th scope="col">Total</th></tr></thead><tbody>' +
+          S.projects.map(function (p) {
+            var r = W.hours[p.id] || {};
+            return '<tr><th scope="row"><span class="om-dot" style="background:' + okc(p.color) + '"></span>' + esc(p.name) + '</th>' +
+              CATS.map(function (c) {
+                return '<td><input class="om-num" type="number" min="0" max="168" step="0.5" inputmode="decimal" data-wh="' + esc(p.id) + '|' + c.k + '" value="' + (r[c.k] || "") +
+                  '" aria-label="' + esc(p.name) + ', ' + esc(c.n) + ', hours per week"></td>';
+              }).join("") + '<td class="om-tot" data-rt="' + esc(p.id) + '">' + nz(wRow(p.id)) + '</td></tr>';
+          }).join("") + '</tbody><tfoot><tr><th scope="row">Total</th>' +
+          CATS.map(function (c) { return '<td class="om-tot" data-ct="' + c.k + '">' + nz(wCol(c.k)) + '</td>'; }).join("") +
+          '<td class="om-tot" data-gt>' + nz(wGrand()) + '</td></tr></tfoot></table></div>'
+      : '<p class="om-empty">Add a project (Edit layout, then Add project) and it will appear here as a row.</p>';
+
+    host.innerHTML =
+      '<details class="om-sec" data-sec="plan"' + (planOpen.plan ? " open" : "") + '><summary>Time plan: hours per week</summary><div class="om-sbody">' +
+        '<div class="om-wkrow"><label for="om-wk">Working week</label>' +
+        '<input id="om-wk" class="om-num" type="number" min="1" max="168" step="0.5" inputmode="decimal" data-wk value="' + W.weekHours + '"><span>hours</span>' +
+        '<span class="om-sum' + (wGrand() > W.weekHours ? " over" : "") + '" data-sum role="status">' + esc(wSummary()) + '</span></div>' + table +
+      '</div></details>' +
+      '<details class="om-sec" data-sec="types"' + (planOpen.types ? " open" : "") + '><summary>Task types</summary><div class="om-sbody">' +
+        '<p class="om-help">Every task type belongs to one kind of work. Add your own, rename them, or move one to a different kind of work.</p>' +
+        '<div class="om-types">' + CATS.map(function (c) {
+          var list = W.types.filter(function (t) { return t.cat === c.k; });
+          return '<section class="om-tc" style="--c:' + c.c + '"><div class="om-tch">' + esc(c.n) + '</div><div class="om-tchint">' + esc(c.h) + '</div>' +
+            (list.length ? list.map(typeRow).join("") : '<p class="om-empty om-tnone">Nothing here yet.</p>') +
+            '<button type="button" class="pf-iconbtn" data-wtadd="' + c.k + '">+ Add task type</button></section>';
+        }).join("") + '</div></div></details>';
+  }
+
+  // Update the totals in place, so typing is never interrupted by a redraw
+  function updateSums() {
+    var host = $("om-plan");
+    Array.prototype.forEach.call(host.querySelectorAll("[data-rt]"), function (td) { td.textContent = nz(wRow(td.dataset.rt)); });
+    Array.prototype.forEach.call(host.querySelectorAll("[data-ct]"), function (td) { td.textContent = nz(wCol(td.dataset.ct)); });
+    var gt = host.querySelector("[data-gt]"); if (gt) gt.textContent = nz(wGrand());
+    var sum = host.querySelector("[data-sum]");
+    if (sum) { sum.textContent = wSummary(); sum.classList.toggle("over", wGrand() > W.weekHours); }
+  }
+
+  function wType(id) { return W.types.filter(function (t) { return t.id === id; })[0]; }
+
+  (function wireOmniPlan() {
+    var host = $("om-plan");
+    host.addEventListener("toggle", function (e) { var k = e.target.dataset && e.target.dataset.sec; if (k) planOpen[k] = e.target.open; }, true);
+
+    host.addEventListener("input", function (e) {
+      var d = e.target.dataset || {};
+      if (d.wh) {
+        var a = d.wh.split("|"), n = parseFloat(e.target.value);
+        if (n > 0) { if (n > 168) n = 168; (W.hours[a[0]] = W.hours[a[0]] || {})[a[1]] = n; }
+        else if (W.hours[a[0]]) { delete W.hours[a[0]][a[1]]; if (!Object.keys(W.hours[a[0]]).length) delete W.hours[a[0]]; }
+        wSave(); updateSums();
+      } else if (d.wtn || d.wtt) {
+        var t = wType(d.wtn || d.wtt);
+        if (t) { if (d.wtn) t.name = e.target.value; else t.note = e.target.value; wSave(); }
+      }
+    });
+
+    host.addEventListener("change", function (e) {
+      var d = e.target.dataset || {};
+      if (e.target.hasAttribute("data-wk")) {
+        var wk = parseFloat(e.target.value);
+        if (wk > 0 && wk <= 168) { W.weekHours = wk; wSave(); updateSums(); }
+        e.target.value = W.weekHours;                                   // an unusable entry goes back to the saved value
+      } else if (d.wh) {
+        var a = d.wh.split("|"), v = (W.hours[a[0]] || {})[a[1]];
+        e.target.value = v || "";                                        // show what was actually saved (for example 168 if you typed 500)
+      } else if (d.wtc) {
+        var t = wType(d.wtc);
+        if (t && CATS.some(function (c) { return c.k === e.target.value; })) { t.cat = e.target.value; wSave(); renderPlan(); }
+      }
+    });
+
+    host.addEventListener("click", function (e) {
+      var add = e.target.closest("[data-wtadd]"), del = e.target.closest("[data-wtdel]");
+      if (add) {
+        var t = { id: uid(), name: "", cat: add.dataset.wtadd, note: "" };
+        W.types.push(t); wSave(); renderPlan();
+        var f = host.querySelector('[data-wtn="' + t.id + '"]'); if (f) f.focus();
+      } else if (del) {
+        var x = wType(del.dataset.wtdel);
+        if (!x) return;
+        if ((x.name.trim() || x.note.trim()) && !window.confirm('Remove "' + (x.name.trim() || "this task type") + '"?')) return;
+        W.types = W.types.filter(function (y) { return y.id !== x.id; }); wSave(); renderPlan();
+      }
+    });
+  })();
   function toast(m) { $("om-toast").textContent = m; }
   var IG = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>';
   var ID = '<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.3 7l7.4 4M8.3 17l7.4-4"/></svg>';
@@ -324,6 +514,8 @@
     $("om-data").hidden = !edit;
     $("om-reset").hidden = !(edit && !pr);
     $("om-key").hidden = !pr;
+    $("om-plan").hidden = !!pr;
+    if (!pr) renderPlan();
     V.innerHTML = pr ? detail(pr)
       : '<div class="om-master">' + card(S.master) + '</div>' +
         (S.projects.length ? '<div class="om-grid">' + S.projects.map(card).join("") + '</div>'
