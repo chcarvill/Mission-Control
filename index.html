@@ -11565,5 +11565,57 @@ const EngineRoom = (function () {
   })();
 })();
 </script>
+  <script id="mc-rename-omnis-js">
+(function () {
+  // Renames the Omnis tab to "Workflow (Omnis)" wherever the tab's name is shown:
+  // the tab itself, the menu, the heading at the top of the tab, and the Compendium.
+  // The master card on that tab keeps its own name, "Omnis".
+  // Paste this block just above </body>, after your other blocks.
+  var NEW_NAME = 'Workflow (Omnis)';
+
+  // Changes "Omnis" to "Workflow (Omnis)", but never one that has already been changed
+  function swap(text) {
+    return text.replace(/\bOmnis\b/g, function (match, offset, whole) {
+      return whole.slice(Math.max(0, offset - 10), offset) === 'Workflow (' ? match : NEW_NAME;
+    });
+  }
+
+  function renameTextIn(root) {
+    if (!root) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var hits = [], n;
+    while ((n = walker.nextNode())) { if (/\bOmnis\b/.test(n.nodeValue)) hits.push(n); }
+    hits.forEach(function (t) { t.nodeValue = swap(t.nodeValue); });
+  }
+
+  function renameFixedPlaces() {
+    var tab = document.getElementById('mtab-omnis');
+    if (tab && tab.textContent.trim() === 'Omnis') tab.textContent = NEW_NAME;
+    renameTextIn(document.getElementById('compendium-panel'));
+  }
+
+  // The menu and the heading on the Omnis tab are built after the page loads, so wait for them
+  function renameBuilt() {
+    var done = 0;
+    var items = document.querySelectorAll('.mc-navwrap .mc-item');
+    Array.prototype.forEach.call(items, function (b) {
+      if (b.textContent.trim() === 'Omnis') { b.textContent = NEW_NAME; done++; }
+      else if (b.textContent.trim() === NEW_NAME) done++;
+    });
+    var head = document.querySelector('#omnis-panel .om-head');
+    if (head && /^Omnis\b/.test(head.textContent.trim())) { head.textContent = swap(head.textContent); done++; }
+    else if (head) done++;
+    return done >= 2;
+  }
+
+  function start() {
+    renameFixedPlaces();
+    var tries = 0;
+    (function wait() { if (renameBuilt() || ++tries > 40) return; setTimeout(wait, 250); })();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
 </body>
 </html>
