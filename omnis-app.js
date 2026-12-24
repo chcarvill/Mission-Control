@@ -186,6 +186,13 @@
     "#omnis-panel .om-wkrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-family:var(--sans);font-size:13px;color:var(--text)}",
     "#omnis-panel .om-sum{font-family:var(--mono);font-size:12px;color:#5cc9a0}",
     "#omnis-panel .om-sum.over{color:#e5a94a}",
+    "#omnis-panel .om-planbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}",
+    "#omnis-panel .om-planbar .om-wkrow{margin-bottom:0}",
+    "#omnis-panel .om-seg{display:inline-flex;border:.5px solid var(--border2);border-radius:20px;overflow:hidden}",
+    "#omnis-panel .om-seg button{font-family:var(--sans);font-size:13px;padding:7px 16px;background:transparent;border:none;color:var(--text-secondary);cursor:pointer}",
+    "#omnis-panel .om-seg button[aria-pressed=true]{background:var(--active-bg);color:var(--active);font-weight:600}",
+    "#omnis-panel .om-seg button:focus-visible{outline:2px solid var(--active);outline-offset:-2px}",
+    "#omnis-panel .om-num.om-days{width:52px}",
     "#omnis-panel .om-tw{overflow-x:auto}",
     "#omnis-panel .om-pt{border-collapse:collapse;width:100%;min-width:560px;font-family:var(--sans);font-size:13px}",
     "#omnis-panel .om-pt th,#omnis-panel .om-pt td{padding:6px 8px;text-align:right;border-top:.5px solid var(--border)}",
@@ -265,7 +272,7 @@
     { k: "macro", n: "Macro-level", c: "#a78bfa", h: "Business planning, reviewing and deciding." }
   ];
   function wSeed() {
-    return { weekHours: 40, hours: {}, types: [
+    return { weekHours: 40, days: 5, unit: "week", hours: {}, types: [
       { id: "wt-content", name: "Content design and creation", cat: "desk", note: "" },
       { id: "wt-web", name: "Website formatting", cat: "desk", note: "" },
       { id: "wt-marketing", name: "Creating marketing material", cat: "desk", note: "" },
@@ -279,7 +286,8 @@
     try { w = JSON.parse(localStorage.getItem(WKEY)); } catch (e) {}
     if (!w || typeof w !== "object") return wSeed();
     var wk = parseFloat(w.weekHours);
-    var out = { weekHours: wk > 0 && wk <= 168 ? wk : 40, hours: {}, types: [] };
+    var dy = parseInt(w.days, 10);
+    var out = { weekHours: wk > 0 && wk <= 168 ? wk : 40, days: dy >= 1 && dy <= 7 ? dy : 5, unit: w.unit === "day" ? "day" : "week", hours: {}, types: [] };
     if (w.hours && typeof w.hours === "object") Object.keys(w.hours).forEach(function (pid) {
       var row = w.hours[pid], clean = {};
       if (row && typeof row === "object") CATS.forEach(function (c) { var n = parseFloat(row[c.k]); if (n > 0 && n <= 168) clean[c.k] = n; });
@@ -302,10 +310,13 @@
   function wRow(pid) { var r = W.hours[pid] || {}, t = 0; CATS.forEach(function (c) { t += r[c.k] || 0; }); return t; }
   function wCol(k) { var t = 0; S.projects.forEach(function (p) { t += (W.hours[p.id] || {})[k] || 0; }); return t; }
   function wGrand() { var t = 0; CATS.forEach(function (c) { t += wCol(c.k); }); return t; }
+  // Hours are always saved per week. "Per day" shows them divided by the days in a working week.
+  function perDay() { return W.unit === "day"; }
+  function sh(n) { return Math.round((perDay() ? n / W.days : n) * 100) / 100; }          // saved weekly hours -> shown hours
   function wSummary() {
-    var g = nz(wGrand()), diff = nz(W.weekHours - g);
-    return diff >= 0 ? "Planned " + g + " h of " + W.weekHours + " h. Unallocated: " + diff + " h."
-                     : "Planned " + g + " h of " + W.weekHours + " h. Over by " + (-diff) + " h.";
+    var u = perDay() ? " a day" : "", cap = sh(W.weekHours), g = sh(wGrand()), diff = Math.round((cap - g) * 100) / 100;
+    return diff >= 0 ? "Planned " + g + " h of " + cap + " h" + u + ". Unallocated: " + diff + " h."
+                     : "Planned " + g + " h of " + cap + " h" + u + ". Over by " + (-diff) + " h.";
   }
 
   function typeRow(t) {
@@ -321,6 +332,7 @@
   function renderPlan() {
     var host = $("om-plan");
     if (!host) return;
+    var day = perDay(), unitWord = day ? "day" : "week";
     var table = S.projects.length
       ? '<div class="om-tw"><table class="om-pt"><thead><tr><th scope="col">Business</th>' +
           CATS.map(function (c) { return '<th scope="col" style="--c:' + c.c + '">' + esc(c.n) + '</th>'; }).join("") + '<th scope="col">Total</th></tr></thead><tbody>' +
@@ -328,19 +340,27 @@
             var r = W.hours[p.id] || {};
             return '<tr><th scope="row"><span class="om-dot" style="background:' + okc(p.color) + '"></span>' + esc(p.name) + '</th>' +
               CATS.map(function (c) {
-                return '<td><input class="om-num" type="number" min="0" max="168" step="0.5" inputmode="decimal" data-wh="' + esc(p.id) + '|' + c.k + '" value="' + (r[c.k] || "") +
-                  '" aria-label="' + esc(p.name) + ', ' + esc(c.n) + ', hours per week"></td>';
-              }).join("") + '<td class="om-tot" data-rt="' + esc(p.id) + '">' + nz(wRow(p.id)) + '</td></tr>';
+                return '<td><input class="om-num" type="number" min="0" max="' + (day ? 24 : 168) + '" step="' + (day ? 0.25 : 0.5) + '" inputmode="decimal" data-wh="' + esc(p.id) + '|' + c.k + '" value="' + (r[c.k] ? sh(r[c.k]) : "") +
+                  '" aria-label="' + esc(p.name) + ', ' + esc(c.n) + ', hours per ' + unitWord + '"></td>';
+              }).join("") + '<td class="om-tot" data-rt="' + esc(p.id) + '">' + sh(wRow(p.id)) + '</td></tr>';
           }).join("") + '</tbody><tfoot><tr><th scope="row">Total</th>' +
-          CATS.map(function (c) { return '<td class="om-tot" data-ct="' + c.k + '">' + nz(wCol(c.k)) + '</td>'; }).join("") +
-          '<td class="om-tot" data-gt>' + nz(wGrand()) + '</td></tr></tfoot></table></div>'
+          CATS.map(function (c) { return '<td class="om-tot" data-ct="' + c.k + '">' + sh(wCol(c.k)) + '</td>'; }).join("") +
+          '<td class="om-tot" data-gt>' + sh(wGrand()) + '</td></tr></tfoot></table></div>'
       : '<p class="om-empty">Add a project (Edit layout, then Add project) and it will appear here as a row.</p>';
 
     host.innerHTML =
-      '<details class="om-sec" data-sec="plan"' + (planOpen.plan ? " open" : "") + '><summary>Time plan: hours per week</summary><div class="om-sbody">' +
-        '<div class="om-wkrow"><label for="om-wk">Working week</label>' +
-        '<input id="om-wk" class="om-num" type="number" min="1" max="168" step="0.5" inputmode="decimal" data-wk value="' + W.weekHours + '"><span>hours</span>' +
-        '<span class="om-sum' + (wGrand() > W.weekHours ? " over" : "") + '" data-sum role="status">' + esc(wSummary()) + '</span></div>' + table +
+      '<details class="om-sec" data-sec="plan"' + (planOpen.plan ? " open" : "") + '><summary>Time plan: hours per ' + unitWord + '</summary><div class="om-sbody">' +
+        '<div class="om-planbar">' +
+          '<div class="om-seg" role="group" aria-label="Show hours per">' +
+            '<button type="button" data-unit="week" aria-pressed="' + (!day) + '">Per week</button>' +
+            '<button type="button" data-unit="day" aria-pressed="' + day + '">Per day</button></div>' +
+          '<div class="om-wkrow"><label for="om-wk">Working week</label>' +
+            '<input id="om-wk" class="om-num" type="number" min="1" max="168" step="0.5" inputmode="decimal" data-wk value="' + W.weekHours + '"><span>hours over</span>' +
+            '<input id="om-wd" class="om-num om-days" type="number" min="1" max="7" step="1" inputmode="numeric" data-wd value="' + W.days + '" aria-label="Days in a working week"><span>days</span></div>' +
+        '</div>' +
+        '<div class="om-wkrow"><span class="om-sum' + (wGrand() > W.weekHours ? " over" : "") + '" data-sum role="status">' + esc(wSummary()) + '</span></div>' +
+        (day ? '<p class="om-help">Per-day figures are your weekly plan divided by ' + W.days + ' working days. Change the days above if your week is different.</p>' : '') +
+        table +
       '</div></details>' +
       '<details class="om-sec" data-sec="types"' + (planOpen.types ? " open" : "") + '><summary>Task types</summary><div class="om-sbody">' +
         '<p class="om-help">Every task type belongs to one kind of work. Add your own, rename them, or move one to a different kind of work.</p>' +
@@ -355,9 +375,9 @@
   // Update the totals in place, so typing is never interrupted by a redraw
   function updateSums() {
     var host = $("om-plan");
-    Array.prototype.forEach.call(host.querySelectorAll("[data-rt]"), function (td) { td.textContent = nz(wRow(td.dataset.rt)); });
-    Array.prototype.forEach.call(host.querySelectorAll("[data-ct]"), function (td) { td.textContent = nz(wCol(td.dataset.ct)); });
-    var gt = host.querySelector("[data-gt]"); if (gt) gt.textContent = nz(wGrand());
+    Array.prototype.forEach.call(host.querySelectorAll("[data-rt]"), function (td) { td.textContent = sh(wRow(td.dataset.rt)); });
+    Array.prototype.forEach.call(host.querySelectorAll("[data-ct]"), function (td) { td.textContent = sh(wCol(td.dataset.ct)); });
+    var gt = host.querySelector("[data-gt]"); if (gt) gt.textContent = sh(wGrand());
     var sum = host.querySelector("[data-sum]");
     if (sum) { sum.textContent = wSummary(); sum.classList.toggle("over", wGrand() > W.weekHours); }
   }
@@ -372,8 +392,12 @@
       var d = e.target.dataset || {};
       if (d.wh) {
         var a = d.wh.split("|"), n = parseFloat(e.target.value);
-        if (n > 0) { if (n > 168) n = 168; (W.hours[a[0]] = W.hours[a[0]] || {})[a[1]] = n; }
-        else if (W.hours[a[0]]) { delete W.hours[a[0]][a[1]]; if (!Object.keys(W.hours[a[0]]).length) delete W.hours[a[0]]; }
+        if (n > 0) {
+          var cap = perDay() ? 24 : 168;
+          if (n > cap) n = cap;
+          var weekly = perDay() ? Math.round(n * W.days * 10000) / 10000 : n;      // always saved as hours per week
+          (W.hours[a[0]] = W.hours[a[0]] || {})[a[1]] = weekly;
+        } else if (W.hours[a[0]]) { delete W.hours[a[0]][a[1]]; if (!Object.keys(W.hours[a[0]]).length) delete W.hours[a[0]]; }
         wSave(); updateSums();
       } else if (d.wtn || d.wtt) {
         var t = wType(d.wtn || d.wtt);
@@ -387,9 +411,13 @@
         var wk = parseFloat(e.target.value);
         if (wk > 0 && wk <= 168) { W.weekHours = wk; wSave(); updateSums(); }
         e.target.value = W.weekHours;                                   // an unusable entry goes back to the saved value
+      } else if (e.target.hasAttribute("data-wd")) {
+        var dy = parseInt(e.target.value, 10);
+        if (dy >= 1 && dy <= 7) { W.days = dy; wSave(); renderPlan(); }
+        else e.target.value = W.days;
       } else if (d.wh) {
         var a = d.wh.split("|"), v = (W.hours[a[0]] || {})[a[1]];
-        e.target.value = v || "";                                        // show what was actually saved (for example 168 if you typed 500)
+        e.target.value = v ? sh(v) : "";                                 // show what was actually saved (for example the cap if you typed too much)
       } else if (d.wtc) {
         var t = wType(d.wtc);
         if (t && CATS.some(function (c) { return c.k === e.target.value; })) { t.cat = e.target.value; wSave(); renderPlan(); }
@@ -397,8 +425,11 @@
     });
 
     host.addEventListener("click", function (e) {
-      var add = e.target.closest("[data-wtadd]"), del = e.target.closest("[data-wtdel]");
-      if (add) {
+      var add = e.target.closest("[data-wtadd]"), del = e.target.closest("[data-wtdel]"), un = e.target.closest("[data-unit]");
+      if (un) {
+        if (un.dataset.unit !== W.unit) { W.unit = un.dataset.unit === "day" ? "day" : "week"; wSave(); renderPlan(); }
+        var again = host.querySelector('[data-unit="' + W.unit + '"]'); if (again) again.focus();
+      } else if (add) {
         var t = { id: uid(), name: "", cat: add.dataset.wtadd, note: "" };
         W.types.push(t); wSave(); renderPlan();
         var f = host.querySelector('[data-wtn="' + t.id + '"]'); if (f) f.focus();
